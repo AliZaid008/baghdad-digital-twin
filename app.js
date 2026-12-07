@@ -36,8 +36,8 @@ async function load(url, share, label) {
     const { done, value } = await rd.read();
     if (done) break;
     parts.push(value); got += value.length;
-    lstat.textContent = `${label}: ${(got / 1e6).toFixed(1)} MB${total ? ' of ' + (total / 1e6).toFixed(1) + ' MB' : ''}`;
-    lbar.style.width = (share[0] + (total ? got / total : .5) * (share[1] - share[0])) + '%';
+    lstat.textContent = `${label}: ${(got / 1e6).toFixed(1)} MB${total && got <= total ? ' of ' + (total / 1e6).toFixed(1) + ' MB' : ''}`;
+    lbar.style.width = (share[0] + (total && got <= total ? got / total : .9) * (share[1] - share[0])) + '%';
   }
   const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
   return JSON.parse(new TextDecoder().decode(all));
