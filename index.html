@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baghdad Digital Twin</title>
+<meta name="description" content="A live 3D digital twin of Al-Karrada, Al-Jadriyah and the University of Baghdad campus: scenarios, results, comparisons and benchmarks against real 2025 data.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="home">
+<canvas id="gl"></canvas>
+<div id="veil"></div>
+<div id="pins"></div>
+
+<div id="loader"><div class="lw"><div class="lt">Building Baghdad</div><div class="lbar"><i id="lbar"></i></div><div class="ls" id="lstat">Loading the city…</div></div></div>
+
+<nav id="nav">
+  <a class="brand" href="#home">Baghdad Digital Twin <span class="ar">التوأم الرقمي لبغداد</span></a>
+  <div class="links" id="links"><a href="#home">Home</a><a href="#present">Present</a><a href="#lab">Scenario lab</a><a href="#explore">Explore</a><a href="#compare">Compare</a><a href="#benchmarks">Benchmarks</a><a href="#ai">AI forecast</a><a href="#campus">Campus</a><a href="#data">Data</a></div>
+</nav>
+
+<main>
+<!-- PRESENT -->
+<section class="page" id="p-present" data-cam="hero">
+  <div id="pov"><svg id="pflow" aria-hidden="true"><polyline points=""/></svg></div>
+  <div id="pgrain" aria-hidden="true"></div><div id="pbars" aria-hidden="true"></div><div id="pfx" aria-hidden="true"></div>
+  <div class="pbrand"><b>Baghdad Digital Twin</b><span class="ar">التوأم الرقمي لبغداد</span></div>
+  <div class="pticks" id="pprog"></div>
+  <div class="psub" id="psub"></div>
+  <div class="pnav"><button id="p-prev" aria-label="Previous slide">‹</button><span id="p-num">1 / 10</span><button id="p-next" aria-label="Next slide">›</button><button id="p-fs" aria-label="Full screen">⤢</button></div>
+</section>
+
+<!-- HOME -->
+<section class="page" id="p-home" data-cam="hero">
+  <div class="home">
+    <div class="home-l">
+      <div class="kicker"><i></i>Al-Karrada · Al-Jadriyah · University of Baghdad</div>
+      <h1 class="reveal"><span>Baghdad</span><span>Digital Twin</span></h1>
+      <div class="hero-ar reveal2">التوأم الرقمي لبغداد</div>
+      <p class="lead reveal3">A living 3D copy of two Baghdad districts and the university campus. Pick a day, change the city, and see what happens to heat, traffic, electricity and air, hour by hour, checked against real 2025 data.</p>
+      <div class="hero-stats reveal3">
+        <div><b data-count="15489">0</b><span>district buildings</span></div>
+        <div><b data-count="176">0</b><span>simulated zones</span></div>
+        <div><b data-count="8760">0</b><span>hours of real 2025 weather</span></div>
+        <div><b id="hs-ms">2 ms</b><span>per simulation</span></div>
+      </div>
+      <a class="cta reveal3" href="#lab">Open the scenario lab</a>
+    </div>
+    <div class="tl" aria-live="off">
+      <div class="tl-h"><b id="tl-clock">06:00</b><span>Time-lapse · real hottest day of 2025 (28 July)</span></div>
+      <div class="tl-row"><div><span>Hottest air now</span><b id="tl-temp">–</b></div><div><span>Power demand</span><b id="tl-mw">–</b></div><div><span>Traffic</span><b id="tl-tr">–</b></div></div>
+      <div class="tl-bar"><i id="tl-p"></i></div>
+    </div>
+  </div>
+  <div class="tiles">
+    <a href="#lab" class="tile"><span class="tn">Scenario lab</span><b>9 days to test</b><em>Heatwave, rush hour, car-free, winter, with results in plain words</em></a>
+    <a href="#compare" class="tile"><span class="tn">Compare</span><b>Karrada vs Jadriyah</b><em>Hour-by-hour charts and every scenario side by side</em></a>
+    <a href="#benchmarks" class="tile"><span class="tn">Benchmarks</span><b id="tile-bench">r = 0.78</b><em>The model checked against satellites, weather and air-quality data</em></a>
+    <a href="#campus" class="tile"><span class="tn">Campus</span><b>595 buildings</b><em>The University of Baghdad and its 82.7 m Presidency Tower</em></a>
+  </div>
+</section>
+
+<!-- LAB -->
+<section class="page" id="p-lab" data-cam="lab">
+  <div class="lab-grid">
+    <aside class="panel left">
+      <div class="ph"><span class="n">1</span>Choose a day</div>
+      <div class="scen" id="scen"></div>
+      <div class="ph"><span class="n">2</span>Change the city</div>
+      <div class="sols">
+        <button class="sol" data-sol="trees" aria-pressed="false"><b>Plant trees and grass</b><span>+0.15 vegetation (NDVI) in every zone</span></button>
+        <button class="sol" data-sol="roofs" aria-pressed="false"><b>Cool white roofs</b><span>60% of roofs made reflective</span></button>
+      </div>
+      <details class="custom"><summary>Fine-tune (custom)</summary>
+        <label>Traffic <output id="o-tr">×1.00</output><input id="r-tr" type="range" min="0.3" max="2" step="0.05" value="1"></label>
+        <label>Extra heat <output id="o-ht">+0.0 °C</output><input id="r-ht" type="range" min="-5" max="8" step="0.5" value="0"></label>
+        <label>Vegetation <output id="o-gr">+0.00</output><input id="r-gr" type="range" min="0" max="0.3" step="0.01" value="0"></label>
+        <label>Cool roofs <output id="o-rf">0%</output><input id="r-rf" type="range" min="0" max="1" step="0.05" value="0"></label>
+        <button class="reset" id="reset">Reset all</button>
+      </details>
+      <div class="ph"><span class="n">3</span>Save and compare</div>
+      <div class="save"><input id="sv-name" type="text" maxlength="40" aria-label="Scenario name" placeholder="Name this scenario"><button id="sv-btn">Save</button></div>
+      <p class="svnote" id="sv-note">Saved scenarios appear on the Compare page, side by side.</p>
+    </aside>
+    <div class="mapui">
+      <div class="layers" id="layers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button></div>
+      <div class="legend"><div class="lg-t" id="lg-t">Air temperature at 15:00</div><div class="lg-bar" id="lg-bar"></div><div class="lg-n"><span id="lg-a"></span><span id="lg-b"></span></div></div>
+      <div class="clock"><b id="ck-h">15:00</b><span id="ck-s">July day</span></div>
+      <div class="hour"><span class="hl">Hour</span><button id="play" aria-label="Play the day">▶</button><input id="hr" type="range" min="0" max="23" step="1" value="15" aria-label="Hour of the day"><output id="hro">15:00</output></div>
+      <div class="views" id="views"><button data-v="both" class="on">Both districts</button><button data-v="karrada">Karrada</button><button data-v="jadriyah">Jadriyah</button><button data-v="campus">UoB campus</button></div>
+    </div>
+    <aside class="panel right" aria-live="polite">
+      <div class="ph res">Result<span id="res-s"></span></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="dd" id="dd"></div>
+      <div class="help" id="help"></div>
+      <div class="hot" id="hot"></div>
+      <a class="more" href="#compare">See the charts for this day →</a>
+    </aside>
+  </div>
+</section>
+
+<!-- COMPARE -->
+<section class="page" id="p-compare" data-cam="compare">
+  <div class="band3d"><div class="bt"><h2>Compare</h2><p id="cmp-sub">Your scenario against a normal summer day, hour by hour.</p></div></div>
+  <div class="paper"><div class="wrap">
+    <h3 class="first">Your scenarios, side by side</h3>
+    <p class="sub">Tick up to four saved scenarios. Build new ones in the Scenario lab with the Save button.</p>
+    <div class="mine"><div class="mylist" id="mylist"></div>
+      <div class="card"><div class="mytop"><figcaption id="my-cap">Air temperature through the day</figcaption><div class="seg" id="my-metric"><button data-m="temp" class="on">Heat</button><button data-m="mw">Power</button><button data-m="traffic">Traffic</button><button data-m="no2">NO₂</button></div></div><div class="ch tall"><canvas id="c-mine"></canvas></div></div></div>
+    <div class="scroll"><table class="league mytab" id="mytab"></table></div>
+    <h3>Your current lab day vs a normal day</h3>
+    <div class="g4">
+      <figure class="card"><figcaption>Air temperature <i>°C</i></figcaption><div class="ch"><canvas id="c-temp"></canvas></div></figure>
+      <figure class="card"><figcaption>Traffic <i>index</i></figcaption><div class="ch"><canvas id="c-traffic"></canvas></div></figure>
+      <figure class="card"><figcaption>Electricity demand <i>MW</i></figcaption><div class="ch"><canvas id="c-mw"></canvas></div></figure>
+      <figure class="card"><figcaption>NO₂ air pollution <i>µg/m³</i></figcaption><div class="ch"><canvas id="c-no2"></canvas></div></figure>
+    </div>
+    <h3>Karrada vs Jadriyah</h3>
+    <div class="g2">
+      <figure class="card"><figcaption>Same day, two districts <i>Karrada = 100%</i></figcaption><div class="ch tall"><canvas id="c-dist"></canvas></div></figure>
+      <div class="card why" id="why"></div>
+    </div>
+    <h3>Every scenario, side by side</h3>
+    <p class="sub">All nine days run through the model for both districts. Click a column to sort; click a row to open it in the lab.</p>
+    <div class="scroll"><table class="league" id="league"></table></div>
+    <h3>What the solutions buy you</h3>
+    <p class="sub" id="sol-sub">Trees, cool roofs and both together, tested on the real hottest day of 2025.</p>
+    <div class="g3" id="solcards"></div>
+  </div></div>
+</section>
+
+<!-- BENCHMARKS -->
+<section class="page" id="p-benchmarks" data-cam="bench">
+  <div class="band3d"><div class="bt"><h2>Benchmarks</h2><p>The twin checked against real measurements. Each card says what was tested, the number, and whether it passes.</p></div></div>
+  <div class="dark"><div class="wrap">
+    <div class="bench" id="benchcards"></div>
+    <h3>Real Baghdad, 2025</h3>
+    <div class="g2">
+      <figure class="card dk"><figcaption>Air temperature by month <i>°C, measured (ERA5)</i></figcaption><div class="ch tall"><canvas id="c-clim"></canvas></div></figure>
+      <figure class="card dk"><figcaption>Air quality by month <i>µg/m³, CAMS</i></figcaption><div class="ch tall"><canvas id="c-air"></canvas></div></figure>
+    </div>
+  </div></div>
+</section>
+
+<!-- EXPLORE -->
+<section class="page" id="p-explore" data-cam="explore">
+  <div class="exui">
+    <div class="extop">
+      <div class="exh"><h2>Explore</h2><p>Drag to turn · right-drag or Shift+drag to move · scroll or pinch to zoom · W A S D / arrows to fly · Q E to turn · click any building</p></div>
+      <div class="exgo" id="exgo"><button data-g="both">Overview</button><button data-g="karrada">Karrada</button><button data-g="jadriyah">Jadriyah</button><button data-g="campusv">Campus</button><button data-g="campus">Presidency Tower</button></div>
+    </div>
+    <div class="exinfo" id="exinfo" hidden></div>
+    <div class="exbot"><div class="layers ex" id="exlayers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button></div>
+      <div class="exhr"><span id="ex-s">Normal summer day</span><input id="ex-hr" type="range" min="0" max="23" step="1" value="15" aria-label="Hour"><output id="ex-hro">15:00</output></div></div>
+  </div>
+</section>
+
+<!-- AI -->
+<section class="page" id="p-ai" data-cam="ai">
+  <div class="band3d"><div class="bt"><h2>AI forecast</h2><p>A small neural network that predicts tomorrow's hourly temperature in Baghdad from the last three days. Trained on real 2025 weather, tested on days it never saw.</p></div></div>
+  <div class="dark"><div class="wrap">
+    <div class="aigrid">
+      <div class="bc"><div class="top"><h4>Live: tomorrow in Baghdad</h4><span class="chip" id="ai-live-chip">Loading</span></div><div class="num" id="ai-live-num">–</div><div class="ch tall"><canvas id="c-ai-live"></canvas></div><p id="ai-live-p">Fetching the last three days of Baghdad weather…</p><button class="go" id="ai-live-run" disabled>Simulate tomorrow in the twin →</button></div>
+      <div class="bc"><div class="top"><h4>Test on a day the AI never saw</h4><span class="chip">Held-out test</span></div>
+        <div class="aisel"><label for="ai-day">Day</label><select id="ai-day"></select></div>
+        <div class="ch tall"><canvas id="c-ai-test"></canvas></div><p id="ai-test-p"></p><button class="go" id="ai-test-run">Simulate this forecast in the twin →</button></div>
+    </div>
+    <div class="bench ai3" id="ai-cards"></div>
+    <h3>How it works</h3>
+    <ol class="steps light">
+      <li><b>Inputs (98 numbers):</b> the last two days of hourly temperature, the average of the day before, yesterday's humidity, wind and sunshine, and the time of year.</li>
+      <li><b>Network:</b> a multilayer perceptron with 64 and 32 neurons (tanh), trained with scikit-learn on 80% of 2025's days; it predicts the change from yesterday for each of the next 24 hours.</li>
+      <li><b>Test:</b> the other 20% of days, never seen in training. The benchmark is "tomorrow = today" (persistence), the standard baseline for weather forecasts.</li>
+      <li><b>In the twin:</b> the forecast becomes the weather of a scenario, so the twin can show tomorrow's heat, power and air before it happens.</li>
+    </ol>
+  </div></div>
+</section>
+
+<!-- CAMPUS -->
+<section class="page" id="p-campus" data-cam="campus">
+  <div class="camp">
+    <div class="cp">
+      <h2>University of Baghdad, building by building</h2>
+      <p>A separate, more detailed twin of the 175-hectare Jadriyah campus, built from mapped data only.</p>
+      <div class="cstats">
+        <div><b>595</b><span>campus buildings</span></div>
+        <div><b>272</b><span>new outlines from Microsoft satellite data</span></div>
+        <div><b>1,167</b><span>mapped trees</span></div>
+        <div><b>82.7<small> m</small></b><span>Presidency Tower, from 18 mapped parts</span></div>
+      </div>
+      <div class="hbar"><i style="width:20.7%" class="s"></i><i style="width:4.4%" class="f"></i><i style="width:74.9%" class="g"></i></div>
+      <div class="hleg"><span class="s">123 heights sourced</span><span class="f">26 from floor counts</span><span class="g">446 estimated</span></div>
+      <p class="note">We tested satellite heights (3D-GloBFP, 2024) on the 38 campus buildings with known heights: about 6.5 m off on average, no better than a flat guess, so they are not used. Counting floors on site is the next step.</p>
+      <div class="camv"><button data-c="campus" class="on">Presidency Tower</button><button data-c="campusv">Whole campus</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- DATA -->
+<section class="page" id="p-data" data-cam="data">
+  <div class="band3d"><div class="bt"><h2>Data and method</h2><p>What is real, what is simulated, and every assumption in the model.</p></div></div>
+  <div class="paper"><div class="wrap">
+    <div class="scroll"><table class="src">
+      <thead><tr><th>Layer</th><th>Status</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr><td>Buildings, streets, water, trees</td><td><span class="tag r">Real</span></td><td>OpenStreetMap, GlobalBuildingAtlas 2025, Microsoft ML Buildings (via Overture Maps), Meta/WRI 1 m canopy height</td></tr>
+        <tr><td>Land cover under the city</td><td><span class="tag r">Real</span></td><td>ESA WorldCover 10 m</td></tr>
+        <tr><td>Surface temperature per zone</td><td><span class="tag r">Real</span></td><td>Landsat 8/9, July 2025</td></tr>
+        <tr><td>Vegetation (NDVI)</td><td><span class="tag r">Real</span></td><td>Sentinel-2</td></tr>
+        <tr><td>Residents</td><td><span class="tag r">Real</span></td><td>WorldPop 2025</td></tr>
+        <tr><td>Weather: temperature, humidity, wind, sun, all 8,760 hours of 2025</td><td><span class="tag r">Measured</span></td><td>ERA5 reanalysis via Open-Meteo</td></tr>
+        <tr><td>Air quality: NO₂, PM2.5, PM10, dust, 2025</td><td><span class="tag m">Modelled</span></td><td>CAMS global atmospheric model via Open-Meteo</td></tr>
+        <tr><td>Air temperature per zone</td><td><span class="tag s">Simulated</span></td><td>Twin model: measured weather + urban heat island from density, vegetation and satellite surface temperature</td></tr>
+        <tr><td>Traffic, electricity, NO₂ per zone</td><td><span class="tag s">Simulated</span></td><td>Twin model (assumptions below); electricity calibrated to Iraq's 2025 national peak per person</td></tr>
+      </tbody></table></div>
+    <h3>Model assumptions</h3>
+    <div class="scroll"><table class="asm" id="asm"></table></div>
+    <h3>How a scenario is computed</h3>
+    <ol class="steps">
+      <li><b>Weather:</b> 24 measured hourly temperatures for the chosen day (2025, ERA5).</li>
+      <li><b>Heat island per zone:</b> + building density, − vegetation, + the zone's measured surface-temperature pattern, − cool roofs, + heat from traffic.</li>
+      <li><b>Traffic:</b> a daily profile × the district's base level × density × weekend × the scenario's multiplier.</li>
+      <li><b>Electricity:</b> floor area × daily use × homes/shops profile × air conditioning above 26 °C (cool roofs cut the top floor's cooling).</li>
+      <li><b>NO₂:</b> background + traffic emissions, rising 1.5% for each °C above 35 °C.</li>
+      <li><b>Results:</b> peak and average values, hours above 45 °C per resident, residents above the WHO NO₂ guideline.</li>
+    </ol>
+    <p class="foot">College of Artificial Intelligence · University of Baghdad · Big Data. The model in this site is a line-by-line port of the team's Python model (simulate.py) without the random noise; on four test scenarios it matches the Python results to within 0.1%.</p>
+  </div></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
