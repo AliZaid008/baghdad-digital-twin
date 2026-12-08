@@ -514,7 +514,7 @@ function goSlide(i, force) { if (!PSL) PSL = pSlides(); i = Math.max(0, Math.min
   if (first) { fx.className = 'black'; enterSlide(s); requestAnimationFrame(() => requestAnimationFrame(() => { fx.className = 'open'; })); return; }
   $('#psub').classList.add('out'); fx.className = 'dip';
   setTimeout(() => { if (tok !== pTok) return; enterSlide(s); fx.className = 'lift'; }, 420); }
-function pTick(now) { const V = new THREE.Vector3(), cam = R3.cam, W = innerWidth, H = innerHeight, el = now - pT0, ready = el > 1500 || RM, pts = [];
+function pTick(now) { const V = new THREE.Vector3(), cam = R3.cam, W = innerWidth, H = innerHeight, el = Math.max(0, now - pT0), ready = el > 1500 || RM, pts = [];
   if (pSys) { const ph = Math.floor(el / 6000) % 4, pe = el % 6000;
     if (ph !== pSys.ph) { pSys.from = pSys.cur || pSys.cols[3]; pSys.ph = ph; pSys.last = -1; $$('#psub .sys i').forEach(x => x.classList.toggle('on', +x.dataset.k === ph)); }
     const k = Math.min(1, pe / 1600), step = Math.round(k * 22); $$('#psub .sys i.on u').forEach(u => u.style.width = (pe / 6000 * 100).toFixed(1) + '%');
@@ -755,6 +755,7 @@ function route() {
   page = p; document.body.dataset.page = p;
   $$('.page').forEach(s => s.classList.toggle('show', s.id === 'p-' + p));
   $$('#links a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + p));
+  { const on = $('#links a.on'), L = $('#links'); if (on && L.scrollWidth > L.clientWidth) L.scrollTo({ left: on.offsetLeft - (L.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
   window.scrollTo(0, 0);
   const cam = { present: 'hero', home: 'hero', lab: st.view === 'campus' ? 'campusv' : st.view, explore: 'both', compare: 'compare', benchmarks: 'bench', ai: 'bench', campus: 'campus', data: 'data' }[p];
   tourI = 0; tourT = 0; flyTo(cam); $('#exinfo').hidden = true; selB = -1;
