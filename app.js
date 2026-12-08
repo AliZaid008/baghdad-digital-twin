@@ -22,6 +22,7 @@ const SCEN = [
 ];
 const WNAME = { july: 'July 2025 average', april: 'April 2025 average', january: 'January 2025 average', hottest: '28 July 2025, the hottest day' };
 const st = { scen: 'normal', trees: false, roofs: false, tr: 1, ht: 0, gr: 0, rf: 0, hour: 15, layer: 'temp', view: 'both' };
+const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
 let M, CAL = 1, R, BASE, playing = null, RUN_MS = 0, RAW_PP = 0;
 
 // ---------------------------------------------------------------- loading
@@ -82,15 +83,21 @@ const canvas = $('#gl');
 let R3 = null;
 function initGL() {
   let ren;
-  try { ren = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
-  ren.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6)); ren.setSize(innerWidth, innerHeight, false);
-  ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.outputEncoding = THREE.sRGBEncoding;
+  try { ren = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: MOBILE ? 'default' : 'high-performance' }); } catch (e) { return null; }
+  ren.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.25 : 1.6)); ren.setSize(innerWidth, innerHeight, false);
+  // phones run out of GPU memory with shadows on and the browser drops the 3D context, which looks like flicker
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); document.body.classList.add('gl-lost'); });
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
+  ren.shadowMap.enabled = !MOBILE; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.outputEncoding = THREE.sRGBEncoding;
   ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.05;
   const S = new THREE.Scene(); S.fog = new THREE.Fog(0xd9cfc0, 4000, 12000); S.background = new THREE.Color(0xd9cfc0);
   const cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 5, 40000);
-  addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+  // a phone's address bar showing or hiding changes the height a little; resizing the canvas on every change makes it blink
+  let lastW = innerWidth, lastH = innerHeight, rt = 0;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 140) return; lastW = innerWidth; lastH = innerHeight;
+    ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }, 150); });
   const hemi = new THREE.HemisphereLight(0xcfe0ea, 0x8a6f4a, .55); S.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffd9a8, 1.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; S.add(sun); S.add(sun.target);
+  const sun = new THREE.DirectionalLight(0xffd9a8, 1.5); sun.castShadow = !MOBILE; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; S.add(sun); S.add(sun.target);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshLambertMaterial({ color: 0xbea98a })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.1; ground.receiveShadow = true; S.add(ground);
   // facade texture: 2x2 windows per tile; the emissive copy lights 3 of 4 windows at night
   const tex = (lit) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -140,6 +147,7 @@ function buildChunk(list, zidx, g0) {
   R3.chunks.push({ ge, spans, all, me });
 }
 function trees(list) {
+  if (MOBILE) list = list.filter((_, i) => i % 3 === 0);
   const n = list.length, crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x4f6d32 }), n),
     trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .25, 1, 5), new THREE.MeshLambertMaterial({ color: 0x6b5338 }), n);
   const Mx = new THREE.Matrix4(), q = new THREE.Quaternion(), C2 = new THREE.Color();
@@ -168,7 +176,7 @@ function tower() { // Presidency Tower from its 18 OSM parts
 function cars(lines) { // moving cars on the main roads, as many as the simulated traffic index says
   const roads = lines.filter(l => l.length >= 4).map(l => { const pts = []; for (let i = 0; i < l.length; i += 2) pts.push([l[i], l[i + 1]]); const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }).filter(r => r.len > 80);
-  const N = 1400, mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(9, 3.2, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+  const N = MOBILE ? 500 : 1400, mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(9, 3.2, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
   const C = new THREE.Color(), list = [];
   for (let i = 0; i < N; i++) { const r = roads[(i * 7919) % roads.length]; list.push({ r, s: (i * 131.7) % r.len, v: 9 + (i % 7), dir: i % 2 ? 1 : -1, cx: (r.pts[0][0] + r.pts[r.pts.length - 1][0]) / 2 });
     mesh.setColorAt(i, C.set(i % 2 ? 0xfff3d6 : 0xff5a4e)); }

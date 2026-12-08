@@ -406,3 +406,7 @@ body[data-page=present] #pbars::before,body[data-page=present] #pbars::after{tra
 .pnav button:hover,.pnav button:focus-visible{background:var(--orange)}
 .pnav span{color:#fff;font:600 14px Archivo;background:rgba(20,27,45,.88);padding:13px 10px}
 @media (prefers-reduced-motion:reduce){#pgrain{animation:none}.psub.in *,.psub.in h2,.co>i,.co>div{animation:none!important;transition:none!important}#pflow polyline{animation:none}}
+
+/* phones: the animated blended grain layer over the 3D canvas is expensive and can flicker */
+@media (pointer:coarse),(max-width:760px){#pgrain{display:none}}
+.gl-lost #gl{opacity:0}
