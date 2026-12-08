@@ -438,3 +438,11 @@ body[data-page=present] #pbars::before,body[data-page=present] #pbars::after{tra
   .co>div{max-width:150px}.co .ca{max-width:130px;font-size:13px}.co b{font-size:30px}.co span{font-size:12px}
   .co-s{--L:70px}
 }
+@media (max-width:820px){
+  .views,.layers{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;gap:3px}
+  .views::-webkit-scrollbar,.layers::-webkit-scrollbar{display:none}
+  .views button,.layers button{flex:none;font-size:12px;padding:10px 11px}
+  .views{bottom:10px}
+  .hour{bottom:56px;grid-template-columns:40px minmax(0,1fr) 62px;gap:8px;padding:5px 10px}
+  .hour .hl{display:none}.hour button{width:40px;height:40px}.hour output{font-size:26px}
+}
