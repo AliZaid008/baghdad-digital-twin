@@ -6,7 +6,6 @@ Live site: https://alizaid008.github.io/baghdad-digital-twin/
 
 ## Pages
 
-- **Present** – the project presentation, played on top of the live 3D city
 - **Scenario lab** – pick a real 2025 day or build your own scenario and read 11 results
 - **Explore** – move freely through the city and click any building
 - **Compare** – saved scenarios side by side, by district and by hour

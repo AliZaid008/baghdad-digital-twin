@@ -252,28 +252,27 @@ function homeTick(dt) {
 }
 function frame(now) {
   if (!R3) return; const { ren, S, cam, sun, hemi } = R3; const dt = Math.min(.05, (now - (frame.last || now)) / 1000); frame.last = now;
-  const k = Math.min(1, (now - t0) / dur), e = page === 'present' ? 1 - Math.pow(1 - k, 3) : ease(k); for (const key in to) cs[key] = from[key] + (to[key] - from[key]) * e;
-  const arc = page === 'present' ? 1 : 1 + .3 * Math.sin(Math.PI * e) * (k < 1 ? 1 : 0); if (!RM && page !== 'explore') drift += dt * (page === 'present' ? .6 : 1.0);
+  const k = Math.min(1, (now - t0) / dur), e = ease(k); for (const key in to) cs[key] = from[key] + (to[key] - from[key]) * e;
+  const arc = 1 + .3 * Math.sin(Math.PI * e) * (k < 1 ? 1 : 0); if (!RM && page !== 'explore') drift += dt * 1.0;
   if (page === 'explore') keyMove(dt);
   const p = cs.p * Math.PI / 180, a = (cs.a + drift) * Math.PI / 180, dd = cs.d * arc;
   cam.position.set(cs.tx + dd * Math.sin(p) * Math.sin(a), cs.h + dd * Math.cos(p), -(cs.ty + dd * Math.sin(p) * Math.cos(a))); cam.lookAt(cs.tx, cs.h, -cs.ty);
   cam.near = Math.max(4, cs.d * .05); cam.far = cs.d * 8 + 5000; cam.updateProjectionMatrix(); S.fog.near = cs.d * 1.1; S.fog.far = cs.d * 4 + 3000;
-  if (HOME_R && (page === 'home' || (page === 'present' && pLapse))) homeTick(dt);
-  const hour = page === 'lab' ? st.hour + .5 : page === 'home' || (page === 'present' && pLapse) ? homeHour : page === 'present' ? 16 : page === 'explore' ? exHour + .5 : 17.2, sp = sunFor(hour), night = Math.max(0, Math.min(1, (6 - sp.el) / 14));
+  if (HOME_R && page === 'home') homeTick(dt);
+  const hour = page === 'lab' ? st.hour + .5 : page === 'home' ? homeHour : page === 'explore' ? exHour + .5 : 17.2, sp = sunFor(hour), night = Math.max(0, Math.min(1, (6 - sp.el) / 14));
   const se = Math.max(sp.el, 4) * Math.PI / 180, sa = sp.az * Math.PI / 180, sd = 3000;
   sun.position.set(cs.tx + sd * Math.cos(se) * Math.sin(sa), sd * Math.sin(se), -(cs.ty + sd * Math.cos(se) * Math.cos(sa))); sun.target.position.set(cs.tx, 0, -cs.ty);
   const sz = Math.min(2600, cs.d * .9 + 200), sc = sun.shadow.camera; sc.left = sc.bottom = -sz; sc.right = sc.top = sz; sc.near = 10; sc.far = 8000; sc.updateProjectionMatrix();
   const warm = Math.max(0, (25 - sp.el) / 25); sun.color.setRGB(1, .94 - .2 * warm, .86 - .4 * warm); sun.intensity = (1.5 - .5 * warm) * (1 - night);
   hemi.intensity = .55 - .35 * night; const sky = new THREE.Color(0xd9cfc0).lerp(new THREE.Color(0x0e1322), night); S.background = sky; S.fog.color = sky;
   R3.bmat.emissiveIntensity = night * .9; if (R3.glass) R3.glass.emissiveIntensity = night * .9;
-  const src = page === 'home' || page === 'present' ? HOME_R : R, hr = page === 'home' || page === 'present' ? Math.floor(homeHour) % 24 : page === 'explore' ? exHour : st.hour;
+  const src = page === 'home' ? HOME_R : R, hr = page === 'home' ? Math.floor(homeHour) % 24 : page === 'explore' ? exHour : st.hour;
   const traf = src ? (st.view === 'jadriyah' && page === 'lab' ? src.dist.jadriyah : src.dist.karrada).hourly.traffic[hr] : .3;
-  moveCars(dt, ['lab', 'home', 'explore', 'present'].includes(page) ? traf / .9 : .35, Math.max(.25, 1.25 - traf * .8));
+  moveCars(dt, ['lab', 'home', 'explore'].includes(page) ? traf / .9 : .35, Math.max(.25, 1.25 - traf * .8));
   ren.render(S, cam);
   fc++; ft += dt; if (ft > 3 && !lowQ) { if (fc / ft < 24) { lowQ = true; ren.setPixelRatio(1); ren.setSize(innerWidth, innerHeight, false); sun.castShadow = false; } fc = 0; ft = 0; }
-  if (page === 'present') pTick(now);
   const V = new THREE.Vector3();
-  for (const pn of PINS) { V.set(pn.p[0], pn.p[2], -pn.p[1]).project(cam); const on = page !== 'present' && pn.on.includes(camKey) && k > .85 && V.z < 1; pn.el.classList.toggle('on', on); pn.el.style.left = ((V.x + 1) / 2 * innerWidth) + 'px'; pn.el.style.top = ((1 - V.y) / 2 * innerHeight) + 'px'; }
+  for (const pn of PINS) { V.set(pn.p[0], pn.p[2], -pn.p[1]).project(cam); const on = pn.on.includes(camKey) && k > .85 && V.z < 1; pn.el.classList.toggle('on', on); pn.el.style.left = ((V.x + 1) / 2 * innerWidth) + 'px'; pn.el.style.top = ((1 - V.y) / 2 * innerHeight) + 'px'; }
   requestAnimationFrame(frame);
 }
 let fc = 0, ft = 0, lowQ = false;
@@ -376,173 +375,6 @@ async function initAI() {
     $('#ai-live-run').disabled = false; $('#ai-live-run').onclick = () => useForecast(p, `AI forecast for ${label}`);
   } catch (e) { $('#ai-live-chip').textContent = 'Offline'; $('#ai-live-p').textContent = 'Live weather could not be reached from here, so the live forecast is off. The test on 2025 days below works offline.'; }
 }
-
-// ---------------------------------------------------------------- presentation mode: the city is the slide
-// Each slide is a camera shot plus objects placed on the real map: light pillars whose height is
-// the number, and stakes that pin a fact to the place it is about. Slides cut through black like film.
-let pcur = -1, pLapse = true, PX = [], pT0 = 0, pSplit = null, ZL = null, PSL = null, pRise = null, pSys = null, pTok = 0;
-const PC = { coral: 0xff5a4e, tang: 0xf28c28, em: 0x1f9a74, pearl: 0xf4f1ea, smoke: 0x8a8d93, deep: 0xd6323a };
-const PSTYLE = { coral: '#ff5a4e', tang: '#f28c28', em: '#2fbf8f', pearl: '#f4f1ea', smoke: '#b9bcc2', deep: '#ff7a70' };
-function distC(d) { let x = 0, y = 0, n = 0; M.zones.forEach((z, i) => { if (z.d !== d[0]) return; const q = SCENE.zq[i]; x += (q[0] + q[2]) / 2; y += (q[1] + q[3]) / 2; n++; }); return [x / n, y / n]; }
-// points in a row across the screen for a given shot (s = sideways metres, f = metres away from the camera)
-function rowAt(key, s, f = 0) { const c = CAMS[key], a = c.a * Math.PI / 180; return [c.t[0] - Math.cos(a) * s - Math.sin(a) * f, c.t[1] + Math.sin(a) * s - Math.cos(a) * f]; }
-Object.assign(CAMS, {
-  s_open: { t: [-300, 100], d: 5200, p: 68, a: 20, h: 80 }, s_prob: { t: [1450, 900], d: 3400, p: 62, a: 30, h: 120 },
-  s_idea: { t: [-500, -250], d: 4600, p: 58, a: 20 }, s_gap: { t: [-300, -200], d: 5400, p: 60, a: 10, h: 100 },
-  s_built: { t: [-250, -150], d: 6000, p: 54, a: 15 }, s_sys: { t: [-60, 40], d: 4700, p: 58, a: 15 },
-  s_bench: { t: [-900, -700], d: 4000, p: 60, a: 200, h: 80 }, s_end: { t: [-2260, -1700], d: 1500, p: 70, a: 215, h: 40 },
-});
-const SYS = [{ l: 'temp', en: 'Heat', ar: 'الحرارة' }, { l: 'traffic', en: 'Traffic', ar: 'المرور' }, { l: 'power', en: 'Electricity', ar: 'الكهرباء' }, { l: 'no2', en: 'Air', ar: 'الهواء' }];
-let RUSH = null;
-function pSlides() {
-  const K = distC('karrada'), J = distC('jadriyah'), T = [-2390, -1706], KJ = f => [K[0] + (J[0] - K[0]) * f, K[1] + (J[1] - K[1]) * f];
-  const L = id => LEAGUE.find(r => r.s.id === id).c, nm = L('normal'), ru = L('rush'), hw = L('heatwave');
-  const cool = TwinModel.run(M, M.weather.hottest.temp, { green: .15, roofs: .6, calib: CAL }), cc = combine(cool, 'both');
-  const pct = (a, b) => (a >= b ? '+' : '−') + fmt(Math.abs(a / b - 1) * 100, 0) + '%';
-  return [
-    { cam: 's_open', lapse: true, title: true },
-    { cam: 's_prob', en: 'Baghdad is under pressure from four sides', ar: 'بغداد تحت ضغط من أربع جهات',
-      say: ['The city keeps getting hotter, the grid cannot meet demand, the air is polluted and the roads have no public data. Every decision is made without a way to test it first.', 'المدينة تزداد حرارة، والشبكة لا تلبّي الطلب، والهواء ملوّث، ولا توجد بيانات معلنة عن الطرق. وكل قرار يُتّخذ دون وسيلة لاختباره مسبقاً.'], items: [
-      { t: 'pillar', at: rowAt('s_prob', -1550, 150), h: 51.8 * 8, c: 'coral', r: 60, tag: 'Heat · الحرارة', big: '51.8 °C', en: 'hottest day, 28 July 2025', ar: 'أعلى حرارة، 28 تموز 2025' },
-      { t: 'pillar', at: rowAt('s_prob', -520), h: 55 * 6, c: 'pearl', tag: 'Power · الكهرباء', big: '55 GW', en: 'electricity Iraq needs', ar: 'الكهرباء التي يحتاجها العراق', d: 250 },
-      { t: 'pillar', at: rowAt('s_prob', -20, 260), h: 28 * 6, c: 'em', big: '28 GW', en: 'the most it has produced', ar: 'أعلى ما أنتجه', d: 400 },
-      { t: 'pillar', at: rowAt('s_prob', 720), h: 27.7 / 5 * 70, c: 'tang', tag: 'Air · الهواء', big: fmt(27.7 / 5, 1) + '×', en: 'the WHO limit for fine dust, July', ar: 'ضعف حد منظمة الصحة للغبار الدقيق', d: 650 },
-      { t: 'stake', at: rowAt('s_prob', 1400, -150), tag: 'Traffic · المرور', big: '0', en: 'public traffic counts for these roads', ar: 'إحصاءات مرور معلنة لهذه الطرق', d: 900 } ] },
-    { cam: 's_idea', en: 'The idea: a digital twin', ar: 'الفكرة: توأم رقمي', flow: true,
-      say: ['A digital twin is a copy of the city that runs on real data. We change one thing, like more cars, a heatwave or more trees, and watch heat, traffic, power and air respond.', 'التوأم الرقمي نسخة من المدينة تعمل ببيانات حقيقية. نغيّر شيئاً واحداً، كزيادة السيارات أو موجة حر أو زراعة الأشجار، ونرى كيف تستجيب الحرارة والمرور والكهرباء والهواء.'], items: [
-      { t: 'stake', at: rowAt('s_idea', -1900, 300), big: '1', en: 'Real data: buildings, satellites, weather, people', ar: 'بيانات حقيقية: مبانٍ وأقمار صناعية وطقس وسكان' },
-      { t: 'stake', at: rowAt('s_idea', -650, -300), big: '2', en: '3D twin: every building in its real place', ar: 'توأم ثلاثي الأبعاد: كل مبنى في مكانه', d: 300 },
-      { t: 'stake', at: rowAt('s_idea', 600, 300), big: '3', en: 'Simulation: 4 systems, 24 hours', ar: 'محاكاة: 4 أنظمة على مدار 24 ساعة', d: 600 },
-      { t: 'stake', at: rowAt('s_idea', 1850, -200), big: '4', en: 'What if? Test it before building it', ar: 'ماذا لو؟ نختبر قبل أن نبني', d: 900, hot: true } ] },
-    { cam: 's_gap', split: true, en: 'Digital twins exist, but not for Baghdad', ar: 'التوائم الرقمية موجودة، لكن ليس لبغداد',
-      say: ['Singapore spent S$73 million on its twin and Helsinki keeps an open 3D model. Studies of Baghdad used satellite images: one indicator at one moment. Ours is free, built for Baghdad, and answers what-if questions every hour.', 'أنفقت سنغافورة 73 مليون دولار سنغافوري على توأمها، وتملك هلسنكي نموذجاً مفتوحاً ثلاثي الأبعاد. أما دراسات بغداد فاعتمدت صور الأقمار الصناعية: مؤشر واحد في لحظة واحدة. عملنا مجاني ومبني لبغداد ويجيب عن «ماذا لو» كل ساعة.'], items: [
-      { t: 'pillar', at: rowAt('s_gap', -2100, 200), h: 520, c: 'smoke', r: 80, big: 'S$73M', en: 'Virtual Singapore, 2014', ar: 'سنغافورة الافتراضية، 2014' },
-      { t: 'pillar', at: rowAt('s_gap', -900, -200), h: 400, c: 'smoke', r: 80, big: '3D+', en: 'Helsinki’s open city model', ar: 'نموذج هلسنكي المفتوح', d: 250 },
-      { t: 'pillar', at: rowAt('s_gap', 300, 200), h: 120, c: 'smoke', r: 80, big: '1 × 1', en: 'indicator × moment: Baghdad satellite studies', ar: 'مؤشر × لحظة: دراسات بغداد', d: 500 },
-      { t: 'pillar', at: rowAt('s_gap', 1700, -100), h: 700, c: 'coral', r: 90, big: '4 × 24', en: 'systems × hours, free: ours', ar: 'أنظمة × ساعات، مجاناً: عملنا', d: 900 } ] },
-    { cam: 's_built', rise: true, zones: true, en: 'What we built', ar: 'ماذا بنينا',
-      say: ['Every building in its real place from open maps and satellites, a full year of real weather, population and land cover, all running in an ordinary browser.', 'كل مبنى في مكانه الحقيقي من الخرائط المفتوحة والأقمار الصناعية، مع سنة كاملة من الطقس الحقيقي والسكان والغطاء الأرضي، وكل ذلك يعمل في متصفح عادي.'], items: [
-      { t: 'stake', at: KJ(.22), z: 60, big: '15,489', en: 'buildings in the two districts', ar: 'مبنى في المنطقتين', d: 900 },
-      { t: 'stake', at: KJ(.45), z: 60, big: '176', en: 'zones simulated every hour', ar: 'منطقة تُحاكى كل ساعة', d: 1200 },
-      { t: 'pillar', at: T, h: 83, c: 'coral', r: 26, big: '595', en: 'campus buildings + the 82.7 m tower', ar: 'مبنى في الحرم مع برج الرئاسة', d: 1500 },
-      { t: 'stake', at: KJ(.68), z: 40, big: '8,760', en: 'hours of real 2025 weather', ar: 'ساعة من طقس 2025 الحقيقي', d: 1800 } ] },
-    { cam: 's_sys', sys: true, en: 'Four systems, one model, every hour', ar: 'أربعة أنظمة، نموذج واحد، كل ساعة',
-      say: ['Everything is connected: hotter air means more air conditioning, more cars mean dirtier air. Change one input and every map updates.', 'كل شيء مترابط: الهواء الأحرّ يعني تكييفاً أكثر، والسيارات الأكثر تعني هواءً أسوأ. غيّر مدخلاً واحداً فتتحدّث كل الخرائط.'], items: [
-      { t: 'stake', ph: 0, at: KJ(.3), z: 40, big: fmt(hw.heat_hours, 1) + ' h', en: 'above 45 °C per resident, hottest day', ar: 'ساعة فوق 45 درجة لكل ساكن في أحرّ يوم' },
-      { t: 'stake', ph: 0, at: KJ(.75), z: 40, big: '−' + fmt(Math.abs(cc.peak_temp - hw.peak_temp), 1) + ' °C', en: 'with trees and white roofs', ar: 'مع الأشجار والأسطح البيضاء', hot: true },
-      { t: 'stake', ph: 1, at: KJ(.25), z: 40, big: '+60%', en: 'cars at rush hour', ar: 'سيارات أكثر في ساعة الذروة' },
-      { t: 'stake', ph: 1, at: KJ(.7), z: 40, big: pct(ru.mean_traffic, nm.mean_traffic), en: 'congestion across both districts', ar: 'ازدحام في المنطقتين', hot: true },
-      { t: 'stake', ph: 2, at: KJ(.3), z: 40, big: fmt(hw.peak_mw, 0) + ' MW', en: 'peak demand on the hottest day', ar: 'ذروة الطلب في أحرّ يوم' },
-      { t: 'stake', ph: 2, at: KJ(.75), z: 40, big: pct(hw.peak_mw, nm.peak_mw), en: 'compared with a normal July day', ar: 'مقارنة بيوم تموز اعتيادي', hot: true },
-      { t: 'stake', ph: 3, at: KJ(.3), z: 40, big: pct(ru.mean_no2, nm.mean_no2), en: 'NO₂ pollution at rush hour', ar: 'تلوث ثاني أكسيد النيتروجين في الذروة' },
-      { t: 'stake', ph: 3, at: KJ(.75), z: 40, big: fmt(ru.over_who * 100, 0) + '%', en: 'of residents above the WHO guideline', ar: 'من السكان فوق حد منظمة الصحة', hot: true } ] },
-    { cam: 's_bench', en: 'Benchmarks: checked against reality', ar: 'المقارنة المرجعية: مقارنة بالواقع',
-      say: [`We tested the twin against satellites, a European air-quality model and Iraq’s real electricity peak, and we show what failed too. A whole day runs in ${fmt(RUN_MS, 1)} milliseconds.`, `اختبرنا التوأم مقابل الأقمار الصناعية ونموذج أوروبي لجودة الهواء وذروة الكهرباء الحقيقية في العراق، ونعرض ما لم ينجح أيضاً. اليوم الكامل يُحاكى في ${fmt(RUN_MS, 1)} جزء من الألف من الثانية.`], items: [
-      { t: 'pillar', at: rowAt('s_bench', -1250), h: 115 * 4, c: 'coral', r: 60, big: '1.15 °C', en: 'AI forecast error, 72 unseen days', ar: 'خطأ تنبؤ الذكاء الاصطناعي' },
-      { t: 'pillar', at: rowAt('s_bench', -500), h: 150 * 4, c: 'smoke', r: 60, big: '1.50 °C', en: '"same as yesterday"', ar: '«مثل الأمس»', d: 200 },
-      { t: 'stake', at: rowAt('s_bench', 150, -300), chip: 'Pass', ok: 'pass', big: 'r = ' + fmt(M.bench.zone_corr, 2), en: 'hot zones match the satellite', ar: 'المناطق الحارة تطابق القمر الصناعي', d: 500 },
-      { t: 'stake', at: rowAt('s_bench', 750, 250), chip: 'Half', ok: 'half', big: fmt(M.bench.no2_sim_mean, 1) + ' / ' + fmt(M.bench.no2_cams_mean, 1), en: 'NO₂ level right, night peak missed', ar: 'مستوى التلوث صحيح والذروة الليلية لا', d: 700 },
-      { t: 'stake', at: rowAt('s_bench', 1350, -250), chip: 'Calibrated', ok: 'fix', big: fmt(RAW_PP, 1) + ' → ' + fmt(IRAQ_PEAK_KW_PER_PERSON, 1), en: 'kW per resident, fitted to Iraq’s 55 GW peak', ar: 'الكهرباء لكل ساكن، معايَرة على ذروة العراق', d: 900 } ] },
-    { cam: 's_end', lapse: true, end: true, en: 'What held us back, and what comes next', ar: 'ما الذي أوقفنا، وما الخطوة التالية',
-      say: ['No local sensors, and 75% of campus heights are estimates. With city data and a few sensors, the same twin can grow to cover all of Baghdad.', 'لا حساسات محلية، و75% من ارتفاعات مباني الحرم تقديرية. ببيانات المدينة وبضعة حساسات يمكن للتوأم نفسه أن يغطي بغداد كلها.'], items: [
-      { t: 'stake', at: rowAt('s_end', -820, 300), big: 'No sensors', en: 'no traffic, meter or air stations here', ar: 'لا محطات مرور أو عدادات أو هواء هنا' },
-      { t: 'stake', at: T, z: 90, big: '75%', en: 'of campus heights are estimated', ar: 'من ارتفاعات الحرم تقديرية', d: 300 },
-      { t: 'stake', at: rowAt('s_end', 430, -300), big: 'Next', en: 'all of Baghdad, with live sensors', ar: 'بغداد كلها مع حساسات حية', d: 600, hot: true } ] },
-  ];
-}
-let PGEO = null;
-function pGeo() { if (PGEO) return PGEO; const cyl = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true); cyl.translate(0, .5, 0);
-  const cap = new THREE.CircleGeometry(1, 40); cap.rotateX(-Math.PI / 2); const ring = new THREE.RingGeometry(1.25, 1.6, 48); ring.rotateX(-Math.PI / 2); return PGEO = { cyl, cap, ring }; }
-function mkPillar(it) { const G = pGeo(), g = new THREE.Group(), r = it.r || 45, col = PC[it.c];
-  const mat = o => new THREE.MeshBasicMaterial(Object.assign({ color: col, fog: false, transparent: true, depthWrite: false, toneMapped: false }, o));
-  const core = new THREE.Mesh(G.cyl, mat({ opacity: .95, depthWrite: true, side: THREE.DoubleSide })); core.scale.set(r, .01, r);
-  const glow = new THREE.Mesh(G.cyl, mat({ opacity: .1, blending: THREE.AdditiveBlending })); glow.scale.set(r * 2.4, .01, r * 2.4);
-  const cap = new THREE.Mesh(G.cap, mat({ color: 0xffffff, opacity: 1 })); cap.scale.set(r, 1, r);
-  const ring = new THREE.Mesh(G.ring, mat({ opacity: .9, blending: THREE.AdditiveBlending })); ring.position.y = 4;
-  g.add(core, glow, cap, ring); g.position.set(it.at[0], 0, -it.at[1]); R3.S.add(g); return { g, core, glow, cap, ring, r }; }
-function zoneLines() { if (ZL) return ZL; const p = []; for (const q of SCENE.zq) { const [a, b, c, d] = q, y = 6; p.push(a, y, -b, c, y, -b, c, y, -b, c, y, -d, c, y, -d, a, y, -d, a, y, -d, a, y, -b); }
-  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  ZL = new THREE.LineSegments(ge, new THREE.LineBasicMaterial({ color: PC.coral, transparent: true, opacity: 0, fog: false, depthWrite: false })); R3.S.add(ZL); return ZL; }
-function clearP() { for (const x of PX) { if (x.p) { R3.S.remove(x.p.g); x.p.g.traverse(o => o.material && o.material.dispose()); } x.el.remove(); } PX = [];
-  if (R3) for (const ch of R3.chunks) ch.me.scale.y = 1; pRise = null; pSys = null; pSplit = null; if (ZL) ZL.visible = false; }
-function calloutEl(it, i) { const d = document.createElement('div'); d.className = 'co ' + (it.t === 'pillar' ? 'co-p' : 'co-s') + (it.hot ? ' hot' : '') + (it.grey ? ' grey' : '');
-  d.style.setProperty('--c', PSTYLE[it.c] || '#ff5a4e'); d.style.setProperty('--dl', ((it.d || 0) % 1200 + (it.t === 'pillar' ? 900 : 200)) + 'ms');
-  if (it.t === 'stake' && i % 2) d.style.setProperty('--L', '150px'); if (it.t === 'pillar' && i % 2) d.style.setProperty('--L', '70px');
-  const m = /^([^\d]*?)([\d,]+(?:\.\d+)?)(.*)$/.exec(it.big), unit = s => esc(s).replace(/^(.*?)\s?(ms|h|kW|°C|GW|MW)$/, '$1<small>$2</small>');
-  const big = m && !/[a-z]/i.test(m[1]) ? `${esc(m[1])}<span class="n" data-v="${m[2].replace(/,/g, '')}" data-d="${(m[2].split('.')[1] || '').length}">${m[2]}</span>${unit(m[3])}` : unit(it.big);
-  d.innerHTML = `<i></i><div class="ce">${it.tag ? `<em class="dom">${esc(it.tag)}</em>` : ''}${it.chip ? `<em class="${it.ok}">${esc(it.chip)}</em>` : ''}<b>${big}</b><span>${esc(it.en)}</span></div><div class="ca" lang="ar" dir="rtl">${esc(it.ar)}</div>`;
-  $('#pov').appendChild(d); return d; }
-function subHTML(s) {
-  if (s.title) return `<div class="sen"><h1><span>A living copy of Baghdad</span><span>to test the city before we change it</span></h1>
-    <p class="say">Heat, traffic, electricity and air in Karrada, Jadriyah and the University of Baghdad, simulated hour by hour.</p>
-    <div class="names"><span>Ali Zaid Mohammed Ali</span><span>Hassan Saeed Mohammed Hussain</span><span>Ahmed Haider Kadhim</span><span>Supervisor: Dr. Jalal Sadoon</span></div></div>
-    <div class="sar" lang="ar" dir="rtl"><p class="q">نسخة حيّة من بغداد نختبر عليها المدينة قبل أن نغيّرها</p>
-    <p class="say">الحرارة والمرور والكهرباء والهواء في الكرادة والجادرية وجامعة بغداد، بمحاكاة ساعة بساعة.</p>
-    <div class="names"><span>علي زيد محمد علي</span><span>حسن سعيد محمد حسين</span><span>أحمد حيدر كاظم</span><span>المشرف: د. جلال سعدون</span></div></div>`;
-  const n = s.say || ['', ''], chips = a => s.sys ? `<div class="sys">${SYS.map((x, k) => `<i data-k="${k}">${a ? x.ar : x.en}<u></u></i>`).join('')}</div>` : '';
-  return `<div class="sen"><h2>${esc(s.en)}</h2>${chips(0)}<p class="say">${esc(n[0])}</p>${s.end ? '<a class="golive" href="#home">Open the live twin</a>' : ''}</div>
-    <div class="sar" lang="ar" dir="rtl"><h2>${esc(s.ar)}</h2>${chips(1)}<p class="say">${esc(n[1])}</p>${s.end ? '<a class="golive" href="#home">افتح التوأم الحي</a>' : ''}</div>`;
-}
-// zone colours for one system at one hour
-function layerZC(src, layer, h) { let maxPow = 0; for (const zr of BASE.zones) for (let k = 0; k < 24; k++) maxPow = Math.max(maxPow, zr.kwh[k] / zr.z.fa);
-  return src.zones.map(zr => ramp(RAMPS[layer], zoneValue(zr, layer, h, maxPow))); }
-function zoneDist(cx, cy) { return SCENE.zq.map(q => Math.hypot((q[0] + q[2]) / 2 - cx, (q[1] + q[3]) / 2 - cy)); }
-// colour the city: zones on one side of a moving line keep the heat colours, the rest turn into a grey "satellite snapshot"
-function paintSplit(th) { const key = CAMS.s_gap, a = key.a * Math.PI / 180, L = RAMPS.temp, grey = [.42, .44, .48];
-  paint(HOME_R.zones.map((zr, i) => { const q = SCENE.zq[i], x = (q[0] + q[2]) / 2 - key.t[0], y = (q[1] + q[3]) / 2 - key.t[1], s = -x * Math.cos(a) + y * Math.sin(a);
-    return s < th ? grey.map(v => v + (zr.temp[15] - 40) * .006) : ramp(L, zr.temp[15]); })); }
-function shot(key) { const c = CAMS[key]; if (!c) return; camKey = key; drift = 0;
-  // start each shot a little wider and turned, then push in slowly, like a dolly move
-  Object.assign(cs, { tx: c.t[0], ty: c.t[1], d: c.d * 1.32, p: Math.min(80, c.p + 5), a: c.a - 16, h: c.h || 0 }); from = { ...cs };
-  to = { tx: c.t[0], ty: c.t[1], d: c.d, p: c.p, a: c.a, h: c.h || 0 }; t0 = performance.now(); dur = RM ? 1 : 6500; }
-function enterSlide(s) {
-  const sub = $('#psub'); sub.classList.remove('in', 'out'); sub.classList.toggle('big', !!s.title); sub.innerHTML = subHTML(s); void sub.offsetWidth; sub.classList.add('in');
-  clearP(); shot(s.cam); pT0 = performance.now(); pLapse = !!s.lapse; lastHomeH = -1; if (s.lapse && s.cam === 's_end') homeHour = 16.5; else if (s.title) homeHour = 5;
-  if (!pLapse && HOME_R) recolor(HOME_R, 15, 'temp');
-  if (!R3 || !SCENE) return;
-  if (s.split) pSplit = { last: -1 };
-  if (s.rise) pRise = { order: R3.chunks.map((ch, k) => k) };
-  if (s.zones) zoneLines().visible = true;
-  if (s.sys) { RUSH = RUSH || TwinModel.run(M, M.weather.july.temp, { traffic: 1.6, calib: CAL });
-    const c = CAMS.s_sys; pSys = { ph: -1, dist: zoneDist(c.t[0], c.t[1]), cols: [layerZC(HOME_R, 'temp', 15), layerZC(RUSH, 'traffic', 8), layerZC(HOME_R, 'power', 15), layerZC(RUSH, 'no2', 8)], cur: null, last: -1 }; }
-  (s.items || []).forEach((it, k) => PX.push({ it, el: calloutEl(it, k), p: it.t === 'pillar' ? mkPillar(it) : null }));
-  $('#pflow').classList.toggle('on', !!s.flow);
-}
-function goSlide(i, force) { if (!PSL) PSL = pSlides(); i = Math.max(0, Math.min(PSL.length - 1, i)); if (i === pcur && !force) return; const first = pcur < 0; pcur = i; const s = PSL[i], tok = ++pTok;
-  $('#pprog').innerHTML = PSL.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join(''); $('#p-num').textContent = `${i + 1} / ${PSL.length}`;
-  const fx = $('#pfx'); if (RM) { enterSlide(s); return; }
-  if (first) { fx.className = 'black'; enterSlide(s); requestAnimationFrame(() => requestAnimationFrame(() => { fx.className = 'open'; })); return; }
-  $('#psub').classList.add('out'); fx.className = 'dip';
-  setTimeout(() => { if (tok !== pTok) return; enterSlide(s); fx.className = 'lift'; }, 420); }
-function pTick(now) { const V = new THREE.Vector3(), cam = R3.cam, W = innerWidth, H = innerHeight, el = Math.max(0, now - pT0), ready = el > 1500 || RM, pts = [];
-  if (pSys) { const ph = Math.floor(el / 6000) % 4, pe = el % 6000;
-    if (ph !== pSys.ph) { pSys.from = pSys.cur || pSys.cols[3]; pSys.ph = ph; pSys.last = -1; $$('#psub .sys i').forEach(x => x.classList.toggle('on', +x.dataset.k === ph)); }
-    const k = Math.min(1, pe / 1600), step = Math.round(k * 22); $$('#psub .sys i.on u').forEach(u => u.style.width = (pe / 6000 * 100).toFixed(1) + '%');
-    if (step !== pSys.last) { pSys.last = step; const R = k * 7000, A = pSys.from, B = pSys.cols[ph];
-      pSys.cur = B.map((c, z) => { const t = Math.max(0, Math.min(1, (R - pSys.dist[z]) / 600)); return c.map((v, j) => A[z][j] + (v - A[z][j]) * t); }); paint(pSys.cur); if (k >= 1) pSys.cur = B; } }
-  for (const x of PX) { const it = x.it; let top = it.z || 0;
-    if (x.p) { const g = Math.max(0, Math.min(1, (el - 700 - (it.d || 0)) / 1500)), e = RM ? 1 : 1 - Math.pow(1 - g, 3), h2 = Math.max(.01, it.h * e);
-      x.p.core.scale.y = h2; x.p.glow.scale.y = h2 * 1.04; x.p.cap.position.y = h2 + .5; const pu = (now / 1400 + (it.d || 0) / 900) % 1; x.p.ring.scale.setScalar(x.p.r * (1 + pu * 1.8)); x.p.ring.material.opacity = .9 * (1 - pu); top = it.h; }
-    V.set(it.at[0], top, -it.at[1]).project(cam); const px = (V.x + 1) / 2 * W, py = (1 - V.y) / 2 * H, vis = ready && V.z < 1 && (it.ph == null || (pSys && it.ph === pSys.ph && el % 6000 > 900));
-    x.el.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; x.el.classList.toggle('flip', px > W * .72);
-    if (vis && !x.el.classList.contains('on')) x.cnt = now + 250 + parseFloat(getComputedStyle(x.el).getPropertyValue('--dl')); x.el.classList.toggle('on', vis);
-    if (x.cnt) { const n = x.el.querySelector('.n'); if (n) { const k = Math.max(0, Math.min(1, (now - x.cnt) / 1300)), e = 1 - Math.pow(1 - k, 4), v = +n.dataset.v * e;
-      n.textContent = v.toLocaleString('en-US', { minimumFractionDigits: +n.dataset.d, maximumFractionDigits: +n.dataset.d }); if (k >= 1) x.cnt = 0; } else x.cnt = 0; }
-    if (it.t === 'stake') pts.push(px.toFixed(0) + ',' + py.toFixed(0)); }
-  if (PSL && PSL[pcur] && PSL[pcur].flow) $('#pflow polyline').setAttribute('points', pts.join(' '));
-  if (ZL && ZL.visible) ZL.material.opacity = el > 2600 ? .35 + .25 * Math.sin(now / 500) : 0;
-  if (pRise) { const o = pRise.order, n = o.length; let done = true;
-    o.forEach((ci, k) => { const g = Math.max(0, Math.min(1, (el - 250 - k * (1400 / n)) / 1100)), e = g < 1 ? 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2) : 1; R3.chunks[ci].me.scale.y = Math.max(.002, e); if (g < 1) done = false; });
-    if (done) pRise = null; }
-  if (pSplit && HOME_R) { const k = Math.min(1, Math.max(0, (el - 1200) / 2000)), step = Math.round(k * 18); if (step !== pSplit.last) { pSplit.last = step; paintSplit(4500 - k * 4500); } } }
-addEventListener('keydown', e => { if (page !== 'present') return; if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); goSlide(pcur + 1); } else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); goSlide(pcur - 1); } else if (e.key === 'Escape') location.hash = 'home'; else if (e.key === 'Home') goSlide(0); else if (e.key === 'End') goSlide(99); });
-$('#p-next').onclick = () => goSlide(pcur + 1); $('#p-prev').onclick = () => goSlide(pcur - 1);
-$('#p-fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} };
-{ let tx = null; addEventListener('touchstart', e => { if (page === 'present') tx = e.touches[0].clientX; }, { passive: true }); addEventListener('touchend', e => { if (tx == null) return; const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) goSlide(pcur + (d < 0 ? 1 : -1)); tx = null; }); }
-// film grain, drawn once
-{ const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), im = g.createImageData(160, 160);
-  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
-  try { $('#pgrain').style.backgroundImage = `url(${c.toDataURL()})`; } catch (e) {} }
 
 // ---------------------------------------------------------------- lab UI
 function buildScenUI() {
@@ -749,7 +581,7 @@ function buildAssumptions() {
 }
 
 // ---------------------------------------------------------------- scroll → camera
-const PAGES = ['present', 'home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];
+const PAGES = ['home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];
 function route() {
   const p = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   page = p; document.body.dataset.page = p;
@@ -757,10 +589,9 @@ function route() {
   $$('#links a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + p));
   { const on = $('#links a.on'), L = $('#links'); if (on && L.scrollWidth > L.clientWidth) L.scrollTo({ left: on.offsetLeft - (L.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
   window.scrollTo(0, 0);
-  const cam = { present: 'hero', home: 'hero', lab: st.view === 'campus' ? 'campusv' : st.view, explore: 'both', compare: 'compare', benchmarks: 'bench', ai: 'bench', campus: 'campus', data: 'data' }[p];
+  const cam = { home: 'hero', lab: st.view === 'campus' ? 'campusv' : st.view, explore: 'both', compare: 'compare', benchmarks: 'bench', ai: 'bench', campus: 'campus', data: 'data' }[p];
   tourI = 0; tourT = 0; flyTo(cam); $('#exinfo').hidden = true; selB = -1;
   if (p === 'lab') recolor(); if (p === 'explore') { $('#ex-s').textContent = scenById(st.scen).name + (st.trees || st.roofs ? ' + solutions' : ''); recolor(R, exHour, exLayer); }
-  if (p === 'present') { const c = pcur; pcur = -1; goSlide(c < 0 ? 0 : c, true); } else if (PX.length || pSys || pRise) { clearP(); recolor(); }
   if (p === 'compare') renderMine(); if (p === 'ai') initAI(); if (p === 'home') { lastHomeH = -1; counters(); }
   if (window.Chart) requestAnimationFrame(() => Object.values(Chart.instances).forEach(c => c.resize()));
 }
