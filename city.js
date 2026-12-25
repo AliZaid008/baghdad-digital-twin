@@ -127,7 +127,8 @@ export class City {
         if(wat>.01){ vec3 v=normalize(cameraPosition-vw); float dd=smoothstep(2600.,200.,d); vec2 f=vec2(uTime*.012,-uTime*.006); vec2 r=(texture(uNoise,vw.xz*vec2(.035,.050)+f).gb-.5)*.34*smoothstep(1100.,100.,d)+(texture(uNoise,vw.zx*.0045-f*.3).gr-.5)*.35+(texture(uNoise,vw.xz*.16-f*2.).gb-.5)*.6*dd*dd*dd; vec3 n=normalize(vec3(r.x*.11,1.,r.y*.11));
           vec3 R=reflect(-v,n); R.y=abs(R.y); float F=.016+.98*pow(1.-max(dot(n,v),0.),5.); F=min(F,.62); vec3 rf=mix(skyBase(R.y*.92+.05),dustCol(),.22); if(uReflOn>.01){ vec2 q=gl_FragCoord.xy/uRes; q.y=1.-q.y; q+=n.xz*vec2(.30,.75)*(.35+60./(d+60.)); rf=mix(rf,(textureLod(uRefl,q,.6).rgb+textureLod(uRefl,q+vec2(0.,.012),1.6).rgb+textureLod(uRefl,q-vec2(0.,.012),1.6).rgb)/3.,uReflOn); } float bank=mix(smoothstep(.55,.97,ao),1.,clamp(R.y*3.,0.,1.));
           vec3 H=normalize(v+uSunDir); float nh=max(dot(n,H),0.); float gl=pow(nh,mix(260.,90.,uNoon))*mix(3.5,2.2,uNoon); vec3 body=mix(vec3(.022,.026,.020),vec3(.031,.043,.031),uNoon); vec3 wc=body*lightOn(vec3(0.,1.,0.),1.,mix(sh,1.,.4))+rf*F*mix(mix(.35,1.,uReflOn),mix(1.,.80,uNoon),bank)+uSunCol*gl*F*.9*sh; wc+=uLamp*uLights*.05*lp; c=mix(c,wc,smoothstep(.35,.65,wat)); }
-        O=vec4(finish(air(c,d)),fade); }`, { side: T.DoubleSide, transparent: road, polygonOffset: road, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+        float off=length(max(abs(vw.xz)-vec2(4700.,4300.),0.)); // past the edge of the map the land goes into the dust
+        O=vec4(finish(mix(air(c,d),dustCol(),smoothstep(0.,1700.,off))),fade); }`, { side: T.DoubleSide, transparent: road, polygonOffset: road, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   }
   ground() {
     const g = new T.PlaneGeometry(60000, 60000); g.rotateX(-PI / 2); const m = new T.Mesh(g, this.groundMat(false)); m.renderOrder = 2; m.frustumCulled = false; m.userData.flat = true; this.S.add(m);

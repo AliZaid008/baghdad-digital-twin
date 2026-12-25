@@ -126,7 +126,7 @@ const CAMS = {
   both: { t: [-150, 120], d: 4300, p: 56, a: 20 }, karrada: { t: [1330, 860], d: 1500, p: 66, a: 40 },
   jadriyah: { t: [-1450, -350], d: 2100, p: 64, a: 62 }, campusv: { t: [-2150, -1650], d: 1450, p: 66, a: 60 },
   compare: { t: [900, 800], d: 1100, p: 70, a: 120 }, bench: { t: [-500, 0], d: 6400, p: 42, a: 300 },
-  campus: { t: [-2391, -1706], d: 340, p: 72, a: 225, h: 36 }, data: { t: [0, 0], d: 7200, p: 55, a: 0 },
+  campus: { t: [-2391, -1706], d: 340, p: 72, a: 225, h: 36 }, faculties: { t: [-2050, -1950], d: 620, p: 68, a: 150, h: 10 }, data: { t: [-300, 150], d: 5600, p: 44, a: 200 },
 };
 const PINS = [
   { p: [1590, 874, 40], en: 'Al-Karrada', ar: 'الكرادة', on: ['both', 'karrada'] }, { p: [-1095, -208, 40], en: 'Al-Jadriyah', ar: 'الجادرية', on: ['both', 'jadriyah'] },
@@ -146,7 +146,7 @@ function dayLine(x) {
   const h = Math.min(22.99, x % 24), i = Math.floor(h), t = h - i, e = [h * 10, DAY[i][1] + (DAY[i + 1][1] - DAY[i][1]) * t]; $('#day-past').setAttribute('d', 'M' + [...DAY.slice(0, i + 1), e].map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'));
 }
 function homeTick(dt) {
-  if (!filmOn && ready) flyT += RM ? 0 : dt; let f = FLIGHTS[flight]; if (flyT > f.end) { flight = (flight + 1) % FLIGHTS.length; flyT = 0; f = FLIGHTS[flight]; R3.shadowDirty = true; }
+  if (!filmOn && ready) flyT += RM ? 0 : dt; let f = FLIGHTS[flight]; if (flyT > f.end) { flight = (flight + 1) % FLIGHTS.length; flyT = 0; cutIn = false; f = FLIGHTS[flight]; R3.shadowDirty = true; }
   homeHour = f.from + (f.to - f.from) * flyT / f.end;
   const h = Math.floor(homeHour) % 24; if (h !== lastHomeH) { lastHomeH = h; recolor(HOME_R, h, 'temp');
     $('#tl-temp').textContent = fmt(Math.max(...HOME_R.zones.map(z => z.temp[h])), 1) + ' °C'; $('#tl-mw').textContent = fmt(HOME_R.dist.jadriyah.hourly.mw[h] + HOME_R.dist.karrada.hourly.mw[h], 0) + ' MW'; }
@@ -169,7 +169,8 @@ const slow = { n: 0, t: 0, good: 0 };
 function frame(now) {
   if (!R3) return; requestAnimationFrame(frame); if (R3.paused) { frame.last = now; return; }
   const cam = R3.cam, raw = (now - (frame.last || now)) / 1000, dt = Math.min(.05, raw); frame.last = now;
-  const inner = ['compare', 'benchmarks', 'ai', 'data'].includes(page); if (inner && scrollY > innerHeight * .55) return; // hidden behind the page
+  const inner = { compare: .55, benchmarks: .55, ai: .55, data: .55, home: .98, campus: .98 }[page]; if (inner && scrollY > innerHeight * inner) return; // hidden behind the page
+  if (filmOn && page === 'home') { if (clipDone()) endClip(); else if (warm++ > 1) return; }
   const k = Math.min(1, (now - t0) / dur), e = ease(k); if (HOME_R && page === 'home') homeTick(dt);
   if (page === 'home') homeCamera(dt); else {
     for (const key in to) cs[key] = from[key] + (to[key] - from[key]) * e;
@@ -180,7 +181,7 @@ function frame(now) {
   }
   cam.near = Math.max(1, cam.position.y * .06); cam.far = 45000; cam.updateProjectionMatrix();
   // the clock moves in steps on the page and glides in the picture
-  const hour = page === 'lab' ? st.hour : page === 'home' ? homeHour : page === 'explore' ? exHour : { compare: 18.6, benchmarks: 14, ai: 6.6, campus: 18.9, data: 16.6 }[page];
+  const hour = page === 'lab' ? st.hour : page === 'home' ? homeHour : page === 'explore' ? exHour : { compare: 17.5, benchmarks: 14, ai: 7.4, campus: CAMPUS ? CAMPUS.hour : 18.9, data: 16.6 }[page];
   if (page === 'home') hourNow = hour; else { let d = hour - hourNow; if (d > 12) d -= 24; if (d < -12) d += 24; hourNow = Math.abs(d) < .01 ? hour : (hourNow + d * Math.min(1, dt * 4) + 24) % 24; }
   R3.setHour(hourNow);
   const src = page === 'home' ? HOME_R : R, hr = Math.floor(hourNow) % 24, lay = page === 'lab' ? st.layer : page === 'explore' ? exLayer : 'none';
@@ -194,7 +195,7 @@ function frame(now) {
 }
 const V = { x: 0, y: 0, z: 0 }; let ready = false;
 // ?check opens the picture to the test script: jump to any flight, hour or view without waiting for it
-if (location.search.includes('check')) window.twin = { get city() { return R3; }, get ready() { return ready; }, get quality() { return qual; }, fly(i, t) { filmOn = false; flight = i; flyT = t; }, settle(h) { if (h != null) hourNow = h; Object.assign(cs, to); from = { ...to }; t0 = 0; for (const k in sweep) { sweep[k].v = 1e6; sweep[k].on = false; } mixNow = 1; ready = false; }, setQuality };
+if (location.search.includes('check')) window.twin = { get city() { return R3; }, get ready() { return ready; }, get quality() { return qual; }, fly(i, t) { filmOn = false; flight = i; flyT = t; }, set cam(v) { Object.assign(to, v); }, settle(h) { if (h != null) hourNow = h; Object.assign(cs, to); from = { ...to }; t0 = 0; for (const k in sweep) { sweep[k].v = 1e6; sweep[k].on = false; } mixNow = (page === 'lab' && st.layer !== 'none') || (page === 'explore' && exLayer !== 'none') ? 1 : 0; ready = false; }, setQuality };
 
 // ---------------------------------------------------------------- home: the film's own flights, flown live
 // each key: seconds, place x y z, look at x y z, lens in mm, as in the film
@@ -215,8 +216,31 @@ let heatWas = 0;
 function homeCamera(dt) {
   const f = FLIGHTS[flight], w = homeHeat(); if (w && !heatWas) launch('heat'); heatWas = w;
   const v = f.s(Math.min(flyT, f.end)), cam = R3.cam; cam.position.set(v[0], v[2], -v[1]); cam.up.set(0, 1, 0); cam.lookAt(v[3], v[5], -v[4]); const asp = innerWidth / innerHeight; cam.fov = asp < 1 ? 58 : 2 * Math.atan(18 / v[6] / Math.max(1.9, asp)) * 180 / Math.PI;
-  document.body.classList.toggle('dip', flyT < .9 || flyT > f.end - 1.1);
+  document.body.classList.toggle('dip', (flyT < .9 && !cutIn) || flyT > f.end - 1.1);
 }
+// the opening: the film's own shot of the river plays while the city is being built, then the live camera carries on from its last frame
+const clip = $('#open'); let cutIn = false, warm = 0;
+function startClip() {
+  if (RM || (location.hash && location.hash !== '#home') || (navigator.connection && navigator.connection.saveData)) return;
+  clip.src = 'film/open.mp4'; clip.play().then(() => { if (page !== 'home') return clip.pause(); if (ready) return; filmOn = true; cutIn = true; $('#p-home').classList.add('show'); clip.classList.add('on'); $('#loader').classList.add('clip'); }).catch(() => { });
+}
+const clipDone = () => clip.ended || clip.error || clip.currentTime > clip.duration - 1.25;
+function endClip() { filmOn = false; clip.classList.remove('on'); setTimeout(() => clip.pause(), 1400); }
+// the whole film, over the page
+function setupHome() {
+  const box = $('#cinema'), v = $('#cinema-v'), open = $('#play-film');
+  const close = () => { if (!box.classList.contains('on')) return; box.classList.remove('on'); box.setAttribute('aria-hidden', 'true'); box.inert = true; v.pause(); if (R3) R3.paused = false; if (filmOn) clip.play(); open.focus(); };
+  box.inert = true;
+  open.onclick = () => { box.inert = false; box.classList.add('on'); box.setAttribute('aria-hidden', 'false'); if (!v.src) v.src = 'film/the-day-we-ran-twice-720.mp4'; v.currentTime = 0; v.play().catch(() => { }); if (R3) R3.paused = true; clip.pause(); $('#cinema-x').focus(); };
+  $('#cinema-x').onclick = close; v.onended = () => setTimeout(close, 900); addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  // chapters: the picture follows the row
+  const L = $$('#rows li'), names = ['lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'], view = $('#view'); let cur = -1, held = false;
+  const im = names.map(n => { const e = new Image(); e.alt = ''; e.loading = 'lazy'; e.decoding = 'async'; e.src = `assets/pages/${n}.webp`; view.append(e); return e; });
+  const show = i => { if (i === cur) return; cur = i; L.forEach((l, k) => l.classList.toggle('on', k === i)); im.forEach((e, k) => e.classList.toggle('on', k === i)); };
+  L.forEach((l, i) => { l.onpointerenter = () => { held = true; show(i); }; l.querySelector('a').onfocus = () => show(i); }); $('#rows').onpointerleave = () => { held = false; }; show(0);
+  if (!RM) setInterval(() => { if (page === 'home' && !held && scrollY > innerHeight * .4 && !document.hidden) show((cur + 1) % 7); }, 3600);
+}
+
 // ---------------------------------------------------------------- explore: free camera + building info
 let SCENE = null, exHour = 15, exLayer = 'temp', selB = -1; const keys = new Set();
 function camInstant() { cs.a += drift; drift = 0; from = { ...cs }; to = { ...cs }; t0 = 0; dur = 1; }
@@ -321,7 +345,6 @@ function buildScenUI() {
   $('#hr').oninput = () => { st.hour = +$('#hr').value; hourChanged(); };
   $('#play').onclick = () => { if (playing) { clearInterval(playing); playing = null; $('#play').textContent = '▶'; return; }
     $('#play').textContent = '❚❚'; playing = setInterval(() => { st.hour = (st.hour + 1) % 24; $('#hr').value = st.hour; hourChanged(); }, 700); };
-  $$('.camv button').forEach(b => b.onclick = () => { $$('.camv button').forEach(x => x.classList.toggle('on', x === b)); flyTo(b.dataset.c); });
   $('#sv-btn').onclick = saveCurrent; $('#sv-name').onkeydown = e => { if (e.key === 'Enter') saveCurrent(); };
   $$('#my-metric button').forEach(b => b.onclick = () => { myMetric = b.dataset.m; $$('#my-metric button').forEach(x => x.classList.toggle('on', x === b)); renderMine(); });
   $('#reset').onclick = () => { Object.assign(st, { trees: false, roofs: false, tr: 1, ht: 0, gr: 0, rf: 0 }); [['#r-tr', 1, '#o-tr', '×1.00'], ['#r-ht', 0, '#o-ht', '+0.0 °C'], ['#r-gr', 0, '#o-gr', '+0.00'], ['#r-rf', 0, '#o-rf', '0%']].forEach(([i, v, o, t]) => { $(i).value = v; $(o).textContent = t; }); update(); };
@@ -515,6 +538,11 @@ function buildAssumptions() {
 }
 
 // ---------------------------------------------------------------- scroll → camera
+let CAMPUS = null; // the campus stage loads with its page
+async function campusPage(on) {
+  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
+  if (CAMPUS) on ? CAMPUS.enter() : CAMPUS.leave();
+}
 const PAGES = ['home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];
 let from0 = 'home';
 // leaving the home flight: read the orbit rig's numbers off the camera, so the next page starts from where we are
@@ -527,17 +555,20 @@ function route() {
   { const on = $('#links a.on'), L = $('#links'); if (on && L.scrollWidth > L.clientWidth) L.scrollTo({ left: on.offsetLeft - (L.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
   window.scrollTo(0, 0);
   const cam = { home: 'both', lab: st.view === 'campus' ? 'campusv' : st.view, explore: 'both', compare: 'compare', benchmarks: 'bench', ai: 'bench', campus: 'campus', data: 'data' }[p];
-  if (p !== 'home') { document.body.classList.remove('dip'); if (R3 && from0 === 'home') { const c = R3.cam.position; Object.assign(cs, camFrom(c)); } flyTo(cam); } from0 = p; $('#exinfo').hidden = true; selB = -1; if (R3) R3.select(-1);
+  if (p !== 'home') { if (filmOn) endClip(); $('#loader').classList.remove('clip'); document.body.classList.remove('dip'); if (R3 && from0 === 'home') { const c = R3.cam.position; Object.assign(cs, camFrom(c)); } flyTo(cam); } from0 = p; $('#exinfo').hidden = true; selB = -1; if (R3) R3.select(-1);
+  campusPage(p === 'campus');
   if (p === 'lab') recolor(); if (p === 'explore') { $('#ex-s').textContent = scenById(st.scen).name + (st.trees || st.roofs ? ' + solutions' : ''); recolor(R, exHour, exLayer); }
   if (p === 'compare') renderMine(); if (p === 'ai') initAI(); if (p === 'home') { lastHomeH = -1; counters(); }
   if (window.Chart) requestAnimationFrame(() => Object.values(Chart.instances).forEach(c => c.resize()));
 }
 function counters() { $$('[data-count]').forEach(el => { const n = +el.dataset.count, t0 = performance.now();
   const f = now => { const k = Math.min(1, (now - t0) / 1600), v = Math.round(n * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString('en-US'); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }); }
+addEventListener('scroll', () => document.body.classList.toggle('down', scrollY > innerHeight - 90), { passive: true });
 function watchSections() { addEventListener('hashchange', route); route(); }
 
 // ---------------------------------------------------------------- boot
 (async () => {
+  startClip(); setupHome();
   try {
     M = await load('model.json', [0, 10], 'Model and real data');
     // calibrate electricity on the normal day (see the benchmark)
@@ -546,6 +577,7 @@ function watchSections() { addEventListener('hashchange', route); route(); }
     CAL = IRAQ_PEAK_KW_PER_PERSON * (raw.dist.jadriyah.pop + raw.dist.karrada.pop) / rawPeak;
     BASE = TwinModel.run(M, M.weather.july.temp, { calib: CAL }); HOME_R = TwinModel.run(M, M.weather.hottest.temp, { calib: CAL });
     const t = performance.now(); for (let i = 0; i < 20; i++) TwinModel.run(M, M.weather.july.temp, { calib: CAL }); const runMs = (performance.now() - t) / 20;
+    if (filmOn) homeTick(0);
     $('#hs-ms').textContent = fmt(runMs, 1) + ' ms'; RUN_MS = runMs; RAW_PP = rawPeak / (BASE.dist.jadriyah.pop + BASE.dist.karrada.pop);
     loadSaved(); buildScenUI(); update(); buildLeague(); buildSolutions(); buildBench(rawPeak, runMs); buildAssumptions();
     R3 = initGL();
@@ -558,7 +590,7 @@ function watchSections() { addEventListener('hashchange', route); route(); }
     const cells = new Map(); D.b.forEach((b, i) => { let x = 0, y = 0; const n = (b.length - 3) / 2; for (let k = 3; k < b.length; k += 2) { x += b[k] / n; y += b[k + 1] / n; } const c = Math.floor(x / 600) + ',' + Math.floor(y / 600); (cells.get(c) || cells.set(c, []).get(c)).push([b, i, D.bz[i]]); });
     let n = 0; for (const l of cells.values()) { R3.chunk(l); if (++n % 24 === 0) { more(1.6); await breathe(); } }
     R3.trees(D.t); await R3.plants('assets/city/plants.bin'); R3.streetTrees(D.r.filter(r => r.length > 4).map(r => { const p = []; for (let i = 1; i < r.length - 1; i += 2) p.push([r[i], r[i + 1]]); return [r[0], p]; }).filter(([, p]) => D.zq.some(z => p[0][0] > z[0] && p[0][0] < z[2] && p[0][1] > z[1] && p[0][1] < z[3])));
-    recolor(); setupExplore(); setQuality(0); watchSections(); lbar.style.width = '100%'; requestAnimationFrame(frame); setTimeout(() => { ready = true; $('#loader').classList.add('done'); document.body.classList.add('live'); }, 60);
+    recolor(); setupExplore(); setQuality(0); watchSections(); lbar.style.width = '100%'; requestAnimationFrame(frame); setTimeout(() => { ready = true; $('#loader').classList.add('done'); }, 60);
   } catch (e) { lstat.textContent = 'Could not load: ' + e.message; console.error(e); }
 })();
 })();

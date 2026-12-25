@@ -34,9 +34,9 @@
       <div class="acts"><a class="cta" href="#lab">Open the scenario lab</a><button class="play" id="play-film"><i></i>Watch the film</button></div>
     </div>
     <div class="bar b" aria-live="off">
-      <div class="hud"><b><span id="tl-place">Karrada</span><i id="tl-ar" lang="ar">الكرادة</i></b><span class="opt">28 July 2025, the hottest day</span></div>
+      <div class="hud"><b><span id="tl-place">The Tigris</span><i id="tl-ar" lang="ar">دجلة</i></b><span class="opt">28 July 2025, the hottest day</span></div>
       <svg id="day" viewBox="0 0 230 40" preserveAspectRatio="none" role="img" aria-label="Electricity demand through the day"><path id="day-all"/><path id="day-past" class="past"/></svg>
-      <div class="hud r"><span id="tl-clock">14:00</span><span id="tl-temp">–</span><span><em class="opt">demand</em><span id="tl-mw">–</span></span></div>
+      <div class="hud r"><span id="tl-clock">13:20</span><span id="tl-temp"></span><span><em class="opt">demand</em><span id="tl-mw"></span></span></div>
     </div>
   </div>
   <div class="chap">
@@ -53,6 +53,7 @@
       </ol>
       <div class="view" id="view" aria-hidden="true"></div>
     </div>
+    <p class="credit"><b>The film.</b> “The day we ran twice” was made from this twin's own city data. Its plain houses, fields and shop names are invented; the city on this site is not. Car models: openx-assets by Dogan Ulus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and MPL 2.0), with models by Armored Wave, razor24, Daniel Zhabotinsky, Lexyc16, Max and kekomag (CC BY 4.0), rendered in our light. People and their movement: Microsoft Rocketbox (MIT). Voice: Kokoro (Apache 2.0). Map: © OpenStreetMap contributors.</p>
   </div>
 </section>
 
@@ -176,20 +177,32 @@
 
 <!-- CAMPUS -->
 <section class="page" id="p-campus" data-cam="campus">
-  <div class="camp">
-    <div class="cp">
-      <h2>University of Baghdad, building by building</h2>
-      <p>A separate, more detailed twin of the 175-hectare Jadriyah campus, built from mapped data only.</p>
-      <div class="cstats">
-        <div><b>595</b><span>campus buildings</span></div>
-        <div><b>272</b><span>new outlines from Microsoft satellite data</span></div>
-        <div><b>1,167</b><span>mapped trees</span></div>
-        <div><b>82.7<small> m</small></b><span>Presidency Tower, from 18 mapped parts</span></div>
+  <div class="stage" id="stage">
+    <canvas id="uob" aria-label="Live 3D view of the University of Baghdad"></canvas>
+    <div class="cut" id="uob-cut"><i></i><b></b><span lang="ar" dir="rtl"></span><em id="uob-bar"></em></div>
+    <div class="bar t"></div>
+    <div class="sign"><h1 id="uob-t">The Open Mind</h1><div class="hero-ar" lang="ar" id="uob-ar">قوس جامعة بغداد</div><p id="uob-s"></p></div>
+    <div class="bar b">
+      <div class="places" id="uob-places"><button data-p="gate"><i>01</i>Gate</button><button data-p="tower"><i>02</i>Tower</button><button data-p="all"><i>03</i>Campus</button></div>
+      <div class="shots"><div id="uob-views"></div><button id="uob-fly">Play the flight</button></div>
+      <div class="light"><label><span>Sunset</span><input id="uob-time" type="range" min="0" max="1" step="0.001" value="0.62" aria-label="Light, from sunset to night"><span>Night</span></label><button id="uob-q" aria-pressed="false">More detail</button><span id="uob-stat"></span></div>
+    </div>
+  </div>
+  <div class="chap">
+    <p class="facts">The campus has its own, more detailed twin: <b>595</b> buildings and <b>1,167</b> trees on 175 hectares, built from mapped data only.</p>
+    <div class="cgrid">
+      <dl class="cstats">
+        <div><dt>Campus buildings</dt><dd>595</dd></div>
+        <div><dt>New outlines from Microsoft satellite data</dt><dd>272</dd></div>
+        <div><dt>Mapped trees</dt><dd>1,167</dd></div>
+        <div><dt>Presidency Tower, from 18 mapped parts</dt><dd>82.7 m</dd></div>
+      </dl>
+      <div>
+        <h3>Where the heights come from</h3>
+        <div class="hbar"><i style="width:20.7%" class="s"></i><i style="width:4.4%" class="f"></i><i style="width:74.9%" class="g"></i></div>
+        <div class="hleg"><span class="s">123 heights sourced</span><span class="f">26 from floor counts</span><span class="g">446 estimated</span></div>
+        <p class="note">We tested satellite heights (3D-GloBFP, 2024) on the 38 campus buildings with known heights: about 6.5 m off on average, no better than a flat guess, so they are not used. Counting floors on site is the next step.</p>
       </div>
-      <div class="hbar"><i style="width:20.7%" class="s"></i><i style="width:4.4%" class="f"></i><i style="width:74.9%" class="g"></i></div>
-      <div class="hleg"><span class="s">123 heights sourced</span><span class="f">26 from floor counts</span><span class="g">446 estimated</span></div>
-      <p class="note">We tested satellite heights (3D-GloBFP, 2024) on the 38 campus buildings with known heights: about 6.5 m off on average, no better than a flat guess, so they are not used. Counting floors on site is the next step.</p>
-      <div class="camv"><button data-c="campus" class="on">Presidency Tower</button><button data-c="campusv">Whole campus</button></div>
     </div>
   </div>
 </section>
@@ -227,7 +240,7 @@
 </section>
 </main>
 
-<div id="cinema" role="dialog" aria-label="The film" aria-hidden="true"><button id="cinema-x">Close</button></div>
+<div id="cinema" role="dialog" aria-label="The film" aria-hidden="true"><video id="cinema-v" playsinline controls preload="none" poster="film/open.jpg"></video><button id="cinema-x">Close</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="engine.js?v=20261209c"></script>
