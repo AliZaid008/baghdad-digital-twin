@@ -1,5 +1,5 @@
-import { City, sunFor } from './city.js?v=20261225d';
-import { gate, entrance, clearing, REPLACED } from './entrance.js?v=20261225d';
+import { City, sunFor } from './city.js?v=20261225e';
+import { gate, entrance, clearing, REPLACED } from './entrance.js?v=20261225e';
 
 (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -281,7 +281,7 @@ const PLACE = {
   arch: ['The Open Mind', 'قوس جامعة بغداد', 'The arch over the Jadriyah entrance, designed by Walter Gropius and The Architects Collaborative with the campus.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, as on the Campus page']]],
   women: ['Women’s checkpoint', 'تفتيش النساء', 'The far road ends here. No cars use it.', [['Place', 'Jadriyah entrance'], ['Layout', 'from our team, who study here'], ['Building', 'our own design']]],
   men: ['Men’s checkpoint', 'تفتيش الرجال', 'The road beside the pool ends here. No cars use it.', [['Place', 'Jadriyah entrance'], ['Layout', 'from our team, who study here'], ['Building', 'our own design']]],
-  canopy: ['Jadriyah entrance', 'بوابة الجادرية', 'The roof over the gate. Cars use the middle road; the roads on each side of it end at the checkpoints.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, simplified']]],
+  canopy: ['Jadriyah entrance', 'بوابة الجادرية', 'The roof over the gate. Cars drive out on the middle road; the roads on each side of it end at the checkpoints.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, simplified']]],
 };
 function info(gi) {
   if (PLACE[gi]) { const [en, ar, t, rows] = PLACE[gi]; $('#exinfo').innerHTML = `<button class="x" aria-label="Close">×</button><h4>${en}</h4><div class="ar">${ar}</div><p>${t}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${gi === 'arch' ? '<a class="more" href="#campus">See it up close →</a>' : ''}`; $('#exinfo').hidden = false; $('#exinfo .x').onclick = () => { $('#exinfo').hidden = true; selB = -1; }; return; }
@@ -550,7 +550,7 @@ function buildAssumptions() {
 let CAMPUS = null; // the campus stage loads with its page
 async function campusPage(on) {
   if (document.body.classList.contains('no-gl')) return;
-  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225d'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
+  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225e'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
   if (CAMPUS) on ? CAMPUS.enter() : CAMPUS.leave();
 }
 const PAGES = ['home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];

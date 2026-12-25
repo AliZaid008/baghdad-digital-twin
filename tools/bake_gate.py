@@ -35,14 +35,16 @@ ROOF = 4.5
 R1, R2, R3 = (-42.0, -35.0), (-34.0, -26.4), (-25.4, -18.4)
 FRONT, NEAR = -28.5, 35.0
 mid = lambda r: (r[0] + r[1]) / 2
-# road classes for the site: 0 side street, 1 street, 2 footpath, 3 a road closed to cars, 4 the cars' road through the gate
+# road classes for the site: 0 side street, 1 street, 2 footpath, 3 a road closed to cars, 4 the cars' road through the gate,
+# one way, out to the street, 5 its last metres across the street, driven but not drawn
 NEW = [(3, [(mid(R1), 37.5), (mid(R1), FRONT - 1)]), (3, [(mid(R3), 37.5), (mid(R3), FRONT - 1)]),
-       (4, [(-36.5, -86.9), (-36.6, -79), (-35.6, -67), (-32.6, -55), (-30.4, -46), (mid(R2), -38), (mid(R2), 0), (mid(R2), 38.5)]),
+       (4, [(-36.5, -86.9), (-36.6, -79), (-35.6, -67), (-32.6, -55), (-30.4, -46), (mid(R2), -38), (mid(R2), 0), (mid(R2), 37)]), (5, [(mid(R2), 37), (mid(R2), 40.1)]),
+       (1, [(-0.4, 40.6), (-26.8, 40.0), (mid(R2), 40.1), (-39.3, 40.6), (-47.8, 39.9), (-56.3, 41.3), (-63.9, 43.2), (-71.9, 46.0), (-79.0, 49.2), (-83.8, 54.7), (-87.8, 62.8), (-88.4, 78.0), (-88.4, 84.7), (-87.8, 90.5)]),
        (2, [(mid(R1), FRONT - 8), (-40.6, -46), (-42.2, -56), (-42.4, -80), (-42.4, -86.3), (-47.7, -86.7), (-48.7, -89.4)]),
        (2, [(mid(R3), FRONT - 8), (-22.6, -46), (-26.4, -66), (-28.0, -80), (-28.1, -90.5)]),
        (2, [(-24.9, 150.9), (-26.7, 145.6), (-28.1, 141.6), (-31.3, 136.7), (-34.6, 127.3), (-27.3, 66.4), (-27.0, 46)]),
        (0, [(0.1, -24.7), (-17.6, -24.2)])]
-DROP = [14914, 14915, 15050, 15572, 15595, 15594, 14850]     # the map's pieces these replace
+DROP = [14914, 14915, 15050, 15572, 15595, 15594, 14850, 14678]     # the map's pieces these replace
 STONE, DARK, WHITE, YELLOW, RED = (.50, .43, .335), (.03, .04, .045), (.66, .63, .57), (.60, .33, .035), (.42, .045, .03)
 STEEL, ROOFC, PANEL = (.035, .036, .038), (.47, .40, .31), (.56, .50, .41)
 P, T, COL, KIND = [], [], [], []       # KIND: 0 plain, 1 glass that is lit at night, 2 a lamp globe
@@ -115,6 +117,11 @@ for x0, x1 in ((R1[1], R2[0]), (R2[1], R3[0])):                             # is
     box(x0 + .16, x1 - .16, 0, .2, -28, 33, PANEL, step=2)
     for s, x in ((0, x0), (1, x1 - .16)):
         for i in range(43): box(x, x + .16, 0, .24, -27.6 + i * 1.4, -27.6 + i * 1.4 + 1.36, WHITE if i % 2 else YELLOW, step=9)
+for x in ((R1[1] + R2[0]) / 2, (R2[1] + R3[0]) / 2):                        # no way in for cars from the street
+    box(x - .05, x + .05, 0, 2.95, 33.3, 33.4, STEEL, step=3); b = len(P); P.append(np.array((x, 2.55, 33.47))); COL.append((.50, .02, .02)); KIND.append(0)
+    for i in range(20): P.append(np.array((x + .42 * math.cos(i * math.pi / 10), 2.55 + .42 * math.sin(i * math.pi / 10), 33.47))); COL.append((.50, .02, .02)); KIND.append(0)
+    for i in range(20): T.append((b, b + 1 + i, b + 1 + (i + 1) % 20))
+    box(x - .3, x + .3, 2.48, 2.62, 33.47, 33.49, (.8, .78, .74), step=3)
 room(-48.7, -43.0, -25, -16.1, 3.5, .06)                                    # the guard room beside road 1, on its mapped spot
 room(-17.2, -10, -39.5, -33.5, ROOF, .06); room(9.4, 14.2, -38, -33.6, ROOF, .06)
 booth(-8.8, -6.1, -37.6, -34); booth(-47, -44.4, -37.6, -34)
@@ -208,7 +215,7 @@ ROADS = []
 for i, q in enumerate(M['r']):
     L = [to_local((q[i], q[i + 1])) for i in range(1, len(q) - 1, 2)]
     if i not in DROP and any(abs(a) < 160 and abs(b) < 160 for a, b in L): ROADS.append(((3, 4.6, 1.6)[min(q[0], 2)], L))
-for c, L in NEW: ROADS.append(((3, 4.6, 1.6, 3.9, 4.2)[c], L))
+for c, L in NEW: ROADS.append(((3, 4.6, 1.6, 3.9, 4.2, 4.2)[c], L))
 def road(x, z):
     m = 1e9
     for w, L in ROADS:

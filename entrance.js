@@ -1,6 +1,6 @@
 // The university entrance: the arch, its pools, canopies and planting, on their mapped spot. Baked by tools/bake_gate.py.
 import * as T from './vendor/three.js';
-const V = '?v=20261225d'; // the gate's files change together with this script
+const V = '?v=20261225e'; // the gate's files change together with this script
 
 const vert = extra => `${extra.head} out vec3 vw; void main(){ vw=position; ${extra.body} gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
 async function unpack(u) { const b = await (await fetch(u)).arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }
