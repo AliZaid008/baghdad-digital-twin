@@ -387,4 +387,4 @@ body[data-page=campus] #nav{background:none}
 body{font-variant-numeric:lining-nums}.pin b,.pin i{text-shadow:0 0 3px rgba(20,12,6,.9),0 1px 16px rgba(20,12,6,.95)}
 @media(max-width:1280px){.reel .hud .opt{display:none}}
 @media(max-width:1060px) and (min-width:821px){#nav .brand .ar{display:none}#nav .links{flex-wrap:nowrap;gap:0}#nav .links a{font-size:13px;white-space:nowrap}}
-body{font-feature-settings:"lnum" 1}.pin b{background:rgba(17,13,10,.62);padding:7px 12px 8px}
+*{font-feature-settings:"lnum" 1}.hl{font-family:var(--serif)}.pin b{background:rgba(17,13,10,.62);padding:7px 12px 8px}
