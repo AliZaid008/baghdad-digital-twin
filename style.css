@@ -253,6 +253,9 @@ body[data-page=explore] #gl{cursor:grab}
 
 
 .gl-lost #gl{opacity:0}
+.no-gl #gl{background:#0b0907 url(assets/pages/explore.webp) center/cover}
+.no-gl .exgo,.no-gl .exbot,.no-gl .stage .cut,.no-gl .stage .bar.b>*{display:none!important}
+.no-gl .stage{background:#0b0907 url(assets/pages/campus.webp) center/cover}.no-gl .stage #uob{visibility:hidden}.no-gl .stage .sign{opacity:1!important;transform:none!important}
 
 /* ---------- phones: one-row menu at the bottom, solid header, nothing hidden behind them ---------- */
 @media (max-width:820px){

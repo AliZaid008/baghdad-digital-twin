@@ -1,5 +1,5 @@
-import { City, sunFor } from './city.js?v=20261225';
-import { entrance, clearing, REPLACED } from './entrance.js?v=20261225';
+import { City, sunFor } from './city.js?v=20261225b';
+import { entrance, clearing, REPLACED } from './entrance.js?v=20261225b';
 
 (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -547,7 +547,8 @@ function buildAssumptions() {
 // ---------------------------------------------------------------- scroll → camera
 let CAMPUS = null; // the campus stage loads with its page
 async function campusPage(on) {
-  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
+  if (document.body.classList.contains('no-gl')) return;
+  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225b'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
   if (CAMPUS) on ? CAMPUS.enter() : CAMPUS.leave();
 }
 const PAGES = ['home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];
@@ -588,7 +589,7 @@ function watchSections() { addEventListener('hashchange', route); route(); }
     $('#hs-ms').textContent = fmt(runMs, 1) + ' ms'; RUN_MS = runMs; RAW_PP = rawPeak / (BASE.dist.jadriyah.pop + BASE.dist.karrada.pop);
     loadSaved(); buildScenUI(); update(); buildLeague(); buildSolutions(); buildBench(rawPeak, runMs); buildAssumptions();
     R3 = initGL();
-    if (!R3) { $('#loader').classList.add('done'); watchSections(); return; }
+    if (!R3) { document.body.classList.add('no-gl'); $('.exh p').textContent = 'This browser has 3D drawing turned off, so this is a picture of the city. The results and charts on the other pages all work.'; if (CAMPUS) CAMPUS.leave(); $('#loader').classList.add('done'); watchSections(); return; }
     PINS.forEach(p => { const d = document.createElement('div'); d.className = 'pin'; const b = document.createElement('b'); b.textContent = p.en; const i = document.createElement('i'); i.textContent = p.ar; b.appendChild(i); d.appendChild(b); d.appendChild(document.createElement('s')); $('#pins').appendChild(d); p.el = d; });
     let bar = 10; const more = v => { bar = Math.min(99, bar + v); lbar.style.width = bar + '%'; }, breathe = () => new Promise(r => setTimeout(r));
     const [D] = await Promise.all([load('scene.json', [10, 50], 'City model'), R3.textures('assets/city/', () => more(4))]); SCENE = D; bar = 74; more(0);
