@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baghdad Digital Twin</title>
 <meta name="description" content="A live 3D digital twin of Al-Karrada, Al-Jadriyah and the University of Baghdad campus: scenarios, results, comparisons and benchmarks against real 2025 data.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209c">
+<link rel="preload" href="assets/fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=20261225">
 </head>
 <body data-page="home">
 <canvas id="gl"></canvas>
+<video id="open" muted playsinline preload="auto" poster="film/open.jpg"></video>
+<div id="dip"></div>
 <div id="veil"></div>
 <div id="pins"></div>
 
-<div id="loader"><div class="lw"><div class="lt">Building Baghdad</div><div class="lbar"><i id="lbar"></i></div><div class="ls" id="lstat">Loading the city…</div></div></div>
+<div id="loader"><div class="lw"><div class="lt">Baghdad, one moment</div><div class="lbar"><i id="lbar"></i></div><div class="ls" id="lstat">Loading the city…</div></div></div>
 
 <nav id="nav">
   <a class="brand" href="#home">Baghdad Digital Twin <span class="ar">التوأم الرقمي لبغداد</span></a>
@@ -22,34 +23,36 @@
 </nav>
 
 <main>
-<!-- PRESENT -->
 <!-- HOME -->
-<section class="page" id="p-home" data-cam="hero">
-  <div class="home">
-    <div class="home-l">
-      <div class="kicker"><i></i>Al-Karrada · Al-Jadriyah · University of Baghdad</div>
-      <h1 class="reveal"><span>Baghdad</span><span>Digital Twin</span></h1>
-      <div class="hero-ar reveal2">التوأم الرقمي لبغداد</div>
-      <p class="lead reveal3">A living 3D copy of two Baghdad districts and the university campus. Pick a day, change the city, and see what happens to heat, traffic, electricity and air, hour by hour, checked against real 2025 data.</p>
-      <div class="hero-stats reveal3">
-        <div><b data-count="15489">0</b><span>district buildings</span></div>
-        <div><b data-count="176">0</b><span>simulated zones</span></div>
-        <div><b data-count="8760">0</b><span>hours of real 2025 weather</span></div>
-        <div><b id="hs-ms">2 ms</b><span>per simulation</span></div>
-      </div>
-      <a class="cta reveal3" href="#lab">Open the scenario lab</a>
+<section class="page" id="p-home">
+  <div class="reel">
+    <div class="bar t"></div>
+    <div class="title">
+      <h1>Baghdad<br>Digital Twin</h1>
+      <div class="hero-ar" lang="ar">التوأم الرقمي لبغداد</div>
+      <p>Two districts and a university campus, rebuilt from real maps and a year of real weather. Change the city here before anyone changes it out there.</p>
+      <div class="acts"><a class="cta" href="#lab">Open the scenario lab</a><button class="play" id="play-film"><i></i>Watch the film</button></div>
     </div>
-    <div class="tl" aria-live="off">
-      <div class="tl-h"><b id="tl-clock">06:00</b><span>Time-lapse · real hottest day of 2025 (28 July)</span></div>
-      <div class="tl-row"><div><span>Hottest air now</span><b id="tl-temp">–</b></div><div><span>Power demand</span><b id="tl-mw">–</b></div><div><span>Traffic</span><b id="tl-tr">–</b></div></div>
-      <div class="tl-bar"><i id="tl-p"></i></div>
+    <div class="bar b" aria-live="off">
+      <div class="hud"><b><span id="tl-place">Karrada</span><i id="tl-ar" lang="ar">الكرادة</i></b><span class="opt">28 July 2025, the hottest day</span></div>
+      <svg id="day" viewBox="0 0 230 40" preserveAspectRatio="none" role="img" aria-label="Electricity demand through the day"><path id="day-all"/><path id="day-past" class="past"/></svg>
+      <div class="hud r"><span id="tl-clock">14:00</span><span id="tl-temp">–</span><span><em class="opt">demand</em><span id="tl-mw">–</span></span></div>
     </div>
   </div>
-  <div class="tiles">
-    <a href="#lab" class="tile"><span class="tn">Scenario lab</span><b>9 days to test</b><em>Heatwave, rush hour, car-free, winter, with results in plain words</em></a>
-    <a href="#compare" class="tile"><span class="tn">Compare</span><b>Karrada vs Jadriyah</b><em>Hour-by-hour charts and every scenario side by side</em></a>
-    <a href="#benchmarks" class="tile"><span class="tn">Benchmarks</span><b id="tile-bench">r = 0.78</b><em>The model checked against satellites, weather and air-quality data</em></a>
-    <a href="#campus" class="tile"><span class="tn">Campus</span><b>595 buildings</b><em>The University of Baghdad and its 82.7 m Presidency Tower</em></a>
+  <div class="chap">
+    <p class="facts"><b data-count="15489">15,489</b> buildings, <b data-count="176">176</b> blocks and <b data-count="8760">8,760</b> hours of measured weather. A whole day in the city runs in <b id="hs-ms">2 ms</b>, right in your browser.</p>
+    <div class="rows">
+      <ol id="rows">
+        <li class="on"><a href="#lab"><i>01</i><div><b>Scenario lab</b><span>Pick a heatwave, a jam or a car-free Friday and read what it does to the city.</span></div></a></li>
+        <li><a href="#explore"><i>02</i><div><b>Explore</b><span>Fly anywhere and click any building.</span></div></a></li>
+        <li><a href="#compare"><i>03</i><div><b>Compare</b><span>Karrada against Jadriyah, hour by hour, and every scenario side by side.</span></div></a></li>
+        <li><a href="#benchmarks"><i>04</i><div><b>Benchmarks</b><span>The model against satellites, weather stations and air-quality data.</span></div></a></li>
+        <li><a href="#ai"><i>05</i><div><b>AI forecast</b><span>Tomorrow's heat, predicted from the last three days.</span></div></a></li>
+        <li><a href="#campus"><i>06</i><div><b>Campus</b><span>The gate, the tower and all 595 buildings of the University of Baghdad.</span></div></a></li>
+        <li><a href="#data"><i>07</i><div><b>Data</b><span>What is measured, what is simulated, and every assumption.</span></div></a></li>
+      </ol>
+      <div class="view" id="view" aria-hidden="true"></div>
+    </div>
   </div>
 </section>
 
@@ -76,7 +79,7 @@
       <p class="svnote" id="sv-note">Saved scenarios appear on the Compare page, side by side.</p>
     </aside>
     <div class="mapui">
-      <div class="layers" id="layers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button></div>
+      <div class="layers" id="layers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button><button data-l="none">Real city</button></div>
       <div class="legend"><div class="lg-t" id="lg-t">Air temperature at 15:00</div><div class="lg-bar" id="lg-bar"></div><div class="lg-n"><span id="lg-a"></span><span id="lg-b"></span></div></div>
       <div class="clock"><b id="ck-h">15:00</b><span id="ck-s">July day</span></div>
       <div class="hour"><span class="hl">Hour</span><button id="play" aria-label="Play the day">▶</button><input id="hr" type="range" min="0" max="23" step="1" value="15" aria-label="Hour of the day"><output id="hro">15:00</output></div>
@@ -145,7 +148,7 @@
       <div class="exgo" id="exgo"><button data-g="both">Overview</button><button data-g="karrada">Karrada</button><button data-g="jadriyah">Jadriyah</button><button data-g="campusv">Campus</button><button data-g="campus">Presidency Tower</button></div>
     </div>
     <div class="exinfo" id="exinfo" hidden></div>
-    <div class="exbot"><div class="layers ex" id="exlayers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button></div>
+    <div class="exbot"><div class="layers ex" id="exlayers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button><button data-l="none">Real city</button></div>
       <div class="exhr"><span id="ex-s">Normal summer day</span><input id="ex-hr" type="range" min="0" max="23" step="1" value="15" aria-label="Hour"><output id="ex-hro">15:00</output></div></div>
   </div>
 </section>
@@ -224,9 +227,10 @@
 </section>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="cinema" role="dialog" aria-label="The film" aria-hidden="true"><button id="cinema-x">Close</button></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="engine.js?v=20261209c"></script>
-<script src="app.js?v=20261209c"></script>
+<script type="module" src="app.js?v=20261225"></script>
 </body>
 </html>

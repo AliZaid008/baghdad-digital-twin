@@ -35,12 +35,12 @@ export function sunFor(hour) { return { el: Math.sin(PI * (hour - 5.6) / 13.8) *
 const COMMON = `
 precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler2DShadow;
 uniform vec3 uSky[6]; uniform float uSkyK, uTime; uniform vec3 uSunDir, uSunCol, uUp, uSide, uDust; uniform float uLn, uMx, uGlow, uExpo, uNoon, uNight, uLights, uFogStart;
-uniform vec2 uRes; uniform sampler2D uNoise;
+uniform vec2 uRes; uniform sampler2D uNoise; uniform float uRaw;
 vec3 skyBase(float z){ z=clamp(z,0.,1.); vec3 c=mix(uSky[0],uSky[1],clamp(z/.06,0.,1.)); c=mix(c,uSky[2],clamp((z-.06)/.11,0.,1.)); c=mix(c,uSky[3],clamp((z-.17)/.17,0.,1.)); c=mix(c,uSky[4],clamp((z-.34)/.26,0.,1.)); c=mix(c,uSky[5],clamp((z-.6)/.4,0.,1.)); return c*uSkyK; }
 vec3 dustCol(){ return uDust+(uSky[0]*.55+uSky[2]*.45)*uSkyK*uGlow; }
 vec3 tone(vec3 x){ return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.); }
 // the film's finish: lens falloff, filmic curve, contrast at noon, cool shadows, warm lights
-vec3 finish(vec3 x){ vec2 q=(gl_FragCoord.xy-.5*uRes)/(.5*uRes.x); float r2=dot(q,q); x*=(1.-.42*pow(min(r2,1.4),1.1))*uExpo;
+vec3 finish(vec3 x){ if(uRaw>.5) return x; vec2 q=(gl_FragCoord.xy-.5*uRes)/(.5*uRes.x); float r2=dot(q,q); x*=(1.-.42*pow(min(r2,1.4),1.1))*uExpo;
   vec3 y=tone(max(x-.006,0.)*1.04); y=mix(y,y*y*(3.-2.*y),.45*uNoon); float l=dot(y,vec3(.2126,.7152,.0722)); y=l+(y-l)*mix(.80,1.03,uNoon); y*=mix(vec3(.978,1.004,1.04),vec3(1.),uNoon); float s=clamp(1.-l/.35,0.,1.);
   y+=s*vec3(-.004,.002,.012)+(1.-s)*vec3(.010,.002,-.014); y=pow(clamp(y,0.,1.),vec3(1./2.2)); float g=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5; return y+g*.018; }
 vec3 air(vec3 c,float d){ float f=clamp(1.-exp(-max(d-uFogStart,0.)/uLn),0.,uMx); return c*(1.-f)+dustCol()*f; }
@@ -57,7 +57,7 @@ uniform sampler2D uMask, uZone, uHeat; uniform vec4 uBox; uniform vec4 uHeatBox;
 vec2 boxUv(vec3 w){ return vec2((w.x-uBox.x)/(uBox.y-uBox.x),(uBox.w+w.z)/(uBox.w-uBox.z)); }
 vec3 lamp(float m,float h){ return uLamp*m*exp(-max(h,0.)/5.)*uLights; }
 // colours of the simulation, laid over the picture like the heat in the film: dim the real colour, let the block glow
-vec3 glowOver(vec3 lit, vec3 alb, vec3 col, float k){ float l=dot(alb,vec3(.3,.59,.11)), s=dot(lit,vec3(.3,.59,.11)); vec3 c=col*col; vec3 e=c*(.16+2.1*l)*mix(.55,.95,uNoon)+c*s*mix(.7,.55,uNoon); return mix(lit,e/uExpo*1.05,k); }
+vec3 glowOver(vec3 lit, vec3 alb, vec3 col, float k){ float l=dot(alb,vec3(.3,.59,.11)), s=dot(lit,vec3(.3,.59,.11)); vec3 c=col*col; vec3 e=c*(s*mix(2.6,2.15,uNoon)+(.035+.55*l)*(1.-uNoon)*1.1+.03); return mix(lit,e,k); }
 float front(vec3 w, out float edge){ float d=uSweep-dot(w.xz,uSweepDir); float a=clamp(d/40.,0.,1.); edge=a*clamp(1.-d/150.,0.,1.); return a; }
 `;
 
@@ -70,10 +70,10 @@ export class City {
     this.maxRatio = Math.min(devicePixelRatio || 1, this.mobile ? 1.25 : 1.5); this.ratio = this.maxRatio;
     const V3 = () => ({ value: new T.Vector3() }), F = v => ({ value: v });
     this.U = { uSky: { value: ZS.map(() => new T.Vector3()) }, uSkyK: F(1), uTime: F(0), uSunDir: V3(), uSunCol: V3(), uUp: V3(), uSide: V3(), uDust: V3(), uLn: F(3000), uMx: F(.9), uGlow: F(.1), uExpo: F(1), uNoon: F(1), uNight: F(0), uLights: F(0), uFogStart: F(90),
-      uRes: { value: new T.Vector2(1, 1) }, uNoise: F(null), uSh0: F(null), uSh1: F(null), uSM0: { value: new T.Matrix4() }, uSM1: { value: new T.Matrix4() }, uShOn: F(this.mobile ? 0 : 1),
+      uRes: { value: new T.Vector2(1, 1) }, uNoise: F(null), uRaw: F(0), uRefl: F(null), uReflOn: F(0), uSh0: F(null), uSh1: F(null), uSM0: { value: new T.Matrix4() }, uSM1: { value: new T.Matrix4() }, uShOn: F(this.mobile ? 0 : 1),
       uMask: F(null), uZone: F(null), uHeat: F(null), uBox: { value: new T.Vector4(BOX.x0, BOX.x1, BOX.y0, BOX.y1) }, uHeatBox: { value: new T.Vector4(0, 1, 0, 1) }, uMix: F(0), uSweep: F(1e6), uSweepDir: { value: new T.Vector2(-.75, .66) }, uLamp: { value: new T.Vector3(1.25, .70, .30) },
       uGround: F(null), uGroundFar: F(null), uWaterFar: F(null), uFarBox: { value: new T.Vector4(FAR.x0, FAR.x1, FAR.y0, FAR.y1) }, uWalls: F(null), uTrees: F(null), uRoofs: F(0), uRoofSweep: F(1e6), uGrow: F(0), uLit: F(.4), uSel: F(-1) };
-    this.leaf = 1; this.chunks = []; this.shadowDirty = true; this.hour = 14; this.resize(innerWidth, innerHeight);
+    this.leaf = 1; this.mirror = !this.mobile; this.chunks = []; this.shadowDirty = true; this.hour = 14; this.resize(innerWidth, innerHeight);
     if (!this.mobile) this.makeShadow();
   }
   mat(vs, fs, o = {}) { const { uniforms, ...p } = o; return new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...this.U, ...uniforms }, vertexShader: 'precision highp float; precision highp int;\n' + vs, fragmentShader: COMMON + SHADOW + MAPS + 'out vec4 O;\n' + fs, ...p }); }
@@ -112,7 +112,7 @@ export class City {
   }
   groundMat(road) {
     return this.mat(`in vec2 ruv; in float cls; out vec3 vw; out vec2 vr; flat out float vc; void main(){ vec4 w=modelMatrix*vec4(position,1.); vw=w.xyz; ${road ? 'vr=ruv; vc=cls;' : 'vr=vec2(0.); vc=0.;'} gl_Position=projectionMatrix*viewMatrix*w; }`,
-      `in vec3 vw; in vec2 vr; flat in float vc; uniform sampler2D uGround,uGroundFar,uWaterFar; uniform vec4 uFarBox;
+      `in vec3 vw; in vec2 vr; flat in float vc; uniform sampler2D uGround,uGroundFar,uWaterFar,uRefl; uniform float uReflOn; uniform vec4 uFarBox;
       vec3 lin(vec3 c){ return c*c*(c*.305306+.682171)+c*.012523; }
       void main(){ vec2 u=boxUv(vw); u.y=1.-(uBox.w+vw.z)/(uBox.w-uBox.z)*1.; u=vec2((vw.x-uBox.x)/(uBox.y-uBox.x),(uBox.w+vw.z)/(uBox.w-uBox.z)); float d=distance(cameraPosition,vw);
         vec2 e=min(u,1.-u); float in_=smoothstep(0.,.012,min(e.x,e.y)); vec2 uf=vec2((vw.x-uFarBox.x)/(uFarBox.y-uFarBox.x),(uFarBox.w+vw.z)/(uFarBox.w-uFarBox.z)); vec2 ef=min(uf,1.-uf); float inF=smoothstep(0.,.05,min(ef.x,ef.y));
@@ -123,14 +123,14 @@ export class City {
         float hw=mix(2.75,mix(4.25,7.5,step(1.5,vc)),step(.5,vc)); float x=k*hw; float ln=0., px=fwidth(vr.x)*hw; if(vc>1.5){ ln+=(1.-smoothstep(.10,.10+px,abs(x-.35)))+(1.-smoothstep(.09,.09+px,abs(x-3.7)))*step(.5,fract(w/9.))+(1.-smoothstep(.09,.09+px,abs(x-6.9))); } else if(vc>.5) ln+=(1.-smoothstep(.09,.09+px,x))*step(.45,fract(w/8.)); a=mix(a,vec3(.50,.47,.40),clamp(ln,0.,1.)*.42*smoothstep(520.,120.,d));
         float fade=1.-smoothstep(1500.,2600.,d); if(fade<=.01) discard; wat=0.;` : `a=mix(far,lin(texture(uGround,u).rgb),in_); a*=mix(1.,.62+.76*n1.r,.75); a*=mix(1.,.70+.6*n2.g,smoothstep(900.,60.,d)*.8); float fade=1.;`}
         float sh=shadow(vw,vec3(0.,1.,0.)); vec3 c=a*lightOn(vec3(0.,1.,0.),ao,sh)+a*lamp(lp,0.);
-        float edge, fr=front(vw,edge); vec4 hz=texture(uHeat,vec2((vw.x-uHeatBox.x)/(uHeatBox.y-uHeatBox.x),(-vw.z-uHeatBox.z)/(uHeatBox.w-uHeatBox.z))); float hk=hz.a*uMix*fr*.80; c=glowOver(c,a,hz.rgb,hk); c+=vec3(1.,.55,.22)*edge*edge*uMix*hz.a*.55;
+        float edge, fr=front(vw,edge); vec4 hz=texture(uHeat,vec2((vw.x-uHeatBox.x)/(uHeatBox.y-uHeatBox.x),(-vw.z-uHeatBox.z)/(uHeatBox.w-uHeatBox.z))); float hk=hz.a*uMix*fr*.55; c=glowOver(c,a,hz.rgb,hk); c+=vec3(1.,.55,.22)*edge*edge*uMix*hz.a*.55;
         if(wat>.01){ vec3 v=normalize(cameraPosition-vw); float dd=smoothstep(2600.,200.,d); vec2 f=vec2(uTime*.012,-uTime*.006); vec2 r=(texture(uNoise,vw.xz*vec2(.035,.050)+f).gb-.5)*.34*smoothstep(1100.,100.,d)+(texture(uNoise,vw.zx*.0045-f*.3).gr-.5)*.35+(texture(uNoise,vw.xz*.16-f*2.).gb-.5)*.6*dd*dd*dd; vec3 n=normalize(vec3(r.x*.11,1.,r.y*.11));
-          vec3 R=reflect(-v,n); R.y=abs(R.y); float F=.016+.98*pow(1.-max(dot(n,v),0.),5.); F=min(F,.62); vec3 rf=mix(skyBase(R.y*.92+.05),dustCol(),.22); float bank=mix(smoothstep(.55,.97,ao),1.,clamp(R.y*3.,0.,1.));
-          vec3 H=normalize(v+uSunDir); float nh=max(dot(n,H),0.); float gl=pow(nh,mix(260.,90.,uNoon))*mix(3.5,2.2,uNoon); vec3 body=mix(vec3(.022,.026,.020),vec3(.031,.043,.031),uNoon); vec3 wc=body*lightOn(vec3(0.,1.,0.),1.,mix(sh,1.,.4))+rf*F*mix(.35,mix(1.,.80,uNoon),bank)+uSunCol*gl*F*.9*sh; wc+=uLamp*uLights*.05*lp; c=mix(c,wc,smoothstep(.35,.65,wat)); }
+          vec3 R=reflect(-v,n); R.y=abs(R.y); float F=.016+.98*pow(1.-max(dot(n,v),0.),5.); F=min(F,.62); vec3 rf=mix(skyBase(R.y*.92+.05),dustCol(),.22); if(uReflOn>.01){ vec2 q=gl_FragCoord.xy/uRes; q.y=1.-q.y; q+=n.xz*vec2(.30,.75)*(.35+60./(d+60.)); rf=mix(rf,(textureLod(uRefl,q,.6).rgb+textureLod(uRefl,q+vec2(0.,.012),1.6).rgb+textureLod(uRefl,q-vec2(0.,.012),1.6).rgb)/3.,uReflOn); } float bank=mix(smoothstep(.55,.97,ao),1.,clamp(R.y*3.,0.,1.));
+          vec3 H=normalize(v+uSunDir); float nh=max(dot(n,H),0.); float gl=pow(nh,mix(260.,90.,uNoon))*mix(3.5,2.2,uNoon); vec3 body=mix(vec3(.022,.026,.020),vec3(.031,.043,.031),uNoon); vec3 wc=body*lightOn(vec3(0.,1.,0.),1.,mix(sh,1.,.4))+rf*F*mix(mix(.35,1.,uReflOn),mix(1.,.80,uNoon),bank)+uSunCol*gl*F*.9*sh; wc+=uLamp*uLights*.05*lp; c=mix(c,wc,smoothstep(.35,.65,wat)); }
         O=vec4(finish(air(c,d)),fade); }`, { side: T.DoubleSide, transparent: road, polygonOffset: road, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   }
   ground() {
-    const g = new T.PlaneGeometry(60000, 60000); g.rotateX(-PI / 2); const m = new T.Mesh(g, this.groundMat(false)); m.renderOrder = 2; m.frustumCulled = false; this.S.add(m);
+    const g = new T.PlaneGeometry(60000, 60000); g.rotateX(-PI / 2); const m = new T.Mesh(g, this.groundMat(false)); m.renderOrder = 2; m.frustumCulled = false; m.userData.flat = true; this.S.add(m);
   }
   roads(list) {
     const P = [], UV = [], C = [], I = [], W = [2.75, 4.25, 7.5]; this.main = [];
@@ -147,7 +147,7 @@ export class City {
       }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('ruv', new T.Float32BufferAttribute(UV, 2)); g.setAttribute('cls', new T.Float32BufferAttribute(C, 1)); g.setIndex(new T.BufferAttribute(new Uint32Array(I), 1));
-    const m = new T.Mesh(g, this.groundMat(true)); m.renderOrder = 3; m.frustumCulled = false; this.S.add(m);
+    const m = new T.Mesh(g, this.groundMat(true)); m.renderOrder = 3; m.frustumCulled = false; m.userData.flat = true; this.S.add(m);
   }
 
   // ---------------------------------------------------------------- buildings
@@ -173,7 +173,7 @@ export class City {
       let p = []; for (let i = 3; i < b.length; i += 2) { const n = p.length; if (n && Math.hypot(p[n - 1][0] - b[i], p[n - 1][1] - b[i + 1]) < .3) continue; p.push([b[i], b[i + 1]]); }
       if (p.length > 2 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < .3) p.pop(); if (p.length < 3) continue;
       for (let ch = true, tol = cat === 4 ? .9 : .45; ch && p.length > 4;) { ch = false; for (let i = 0; i < p.length && p.length > 4; i++) { const a = p[(i + p.length - 1) % p.length], q = p[(i + 1) % p.length], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L && Math.abs((q[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (q[1] - a[1])) / L < tol) { p.splice(i, 1); ch = true; } } }
-      let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } A /= 2; if (A < 0) { p.reverse(); A = -A; } if (A < 6) continue;
+      let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } A /= 2; if (A < 0) { p.reverse(); A = -A; } if (A < 6 || (h0 > 45 && A < 160)) continue;
       const r = k => hash(gi * 1.31 + k * 7.7), k = .78 + .34 * r(1), tc = [k * (.97 + .08 * r(2)), k, k * (.93 + .09 * r(3))].map(v => clamp(v * 180, 0, 255)), kr = .72 + .58 * r(4), tr = [kr * (.96 + .1 * r(5)), kr, kr * (.90 + .12 * r(6))].map(v => clamp(v * 180, 0, 255)), rw = r(7) * 255;
       const small = A < 40 || h0 - base < 3.4, par = cat === 5 || small ? .15 : .7 + .5 * r(8), top = h0 + par, wall = cat === 2 || cat === 5 ? [1, 3, 5][r(9) * 3 | 0] : r(9) * 6 | 0, shop = (cat === 1 || cat === 4) && (A > 260 ? r(10) < .35 : r(10) < .16) ? 6 + (r(11) * 2 | 0) : 8, z = zone >= 0 ? zone : 255, v0 = (r(12) * 4 | 0) * 3.2;
       let u = r(13) * 32; const s0 = I.length;
@@ -188,7 +188,7 @@ export class City {
     if (!P.length) return;
     const g = new T.BufferGeometry(), set = (n, a, s, norm) => g.setAttribute(n, new T.BufferAttribute(a, s, norm));
     set('position', new Float32Array(P), 3); set('nrm', new Int8Array(N), 4, true); set('tint', new Uint8Array(TI), 4, true); set('info', new Uint8Array(IN), 4, true); set('uvm', new Float32Array(UV), 2); set('bid', new Float32Array(B), 1); g.setIndex(new T.BufferAttribute(new Uint32Array(I), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-    const m = new T.Mesh(g, this.buildingMat()); m.renderOrder = 0; m.matrixAutoUpdate = false; this.S.add(m); this.chunks.push({ me: m, spans, roofs, c: g.boundingSphere.center.clone(), r: g.boundingSphere.radius, junk: null }); this.shadowDirty = true;
+    const m = new T.Mesh(g, this.buildingMat()); m.renderOrder = 0; m.matrixAutoUpdate = false; m.userData.far = true; this.S.add(m); this.chunks.push({ me: m, spans, roofs, c: g.boundingSphere.center.clone(), r: g.boundingSphere.radius, junk: null }); this.shadowDirty = true;
   }
   // stair rooms, water tanks and coolers, set out only on the roofs the camera comes close to
   clutter(ch) {
@@ -272,8 +272,31 @@ export class City {
     const m = new T.Mesh(g, this.mSolid); this.S.add(m); if (this.SS) { const s = new T.Mesh(g, this.depthMat); s.frustumCulled = false; this.SS.add(s); } return m;
   }
 
+  tower() { // the Presidency Tower from its 18 mapped parts, fins and all
+    const P = [], N = [], C = [], x0 = -2405, x1 = -2378, y0 = -1718, y1 = -1694, W = x1 - x0, D = y1 - y0, cx = (x0 + x1) / 2, cz = -(y0 + y1) / 2, con = [.60, .53, .42], glass = [.03, .05, 2], dark = [.045, .05, .047];
+    const add = (g, x, y, z, c) => { const q = g.index ? g.toNonIndexed() : g, a = q.attributes.position.array; for (let i = 0; i < a.length; i += 3) { P.push(a[i] + x + cx, a[i + 1] + y, a[i + 2] + z + cz); C.push(...c); } N.push(...q.attributes.normal.array); }, box = (w, h, d, x, y, z, c) => add(new T.BoxGeometry(w, h, d), x, y, z, c);
+    box(17, 10.8, 15, 0, 5.4, 0, glass);
+    for (let i = 0; i <= 6; i++) for (const e of [-1, 1]) { box(1, 10.8, 1, -W / 2 + .5 + i * (W - 1) / 6, 5.4, e * (D / 2 - .5), con); box(1, 10.8, 1, e * (W / 2 - .5), 5.4, -D / 2 + .5 + i * (D - 1) / 6, con); }
+    box(W + 2, .6, D + 2, 0, 10.5, 0, con);
+    const block = (b, t) => { const h = t - b, fl = Math.round(h / 3.6); box(W - 1.2, h, D - 1.2, 0, b + h / 2, 0, glass);
+      for (let i = 0; i <= 18; i++) for (const e of [-1, 1]) box(.32, h, .9, -W / 2 + i * W / 18, b + h / 2, e * D / 2, con);
+      for (let i = 1; i < 16; i++) for (const e of [-1, 1]) box(.9, h, .32, e * W / 2, b + h / 2, -D / 2 + i * D / 16, con);
+      for (let f = 0; f <= fl; f++) { const y = b + f * h / fl; for (const e of [-1, 1]) { box(W + .9, .38, 1.1, 0, y, e * D / 2, con); box(1.1, .38, D + .9, e * W / 2, y, 0, con); } } };
+    block(10.8, 28.8); box(17, 3.6, 15, 0, 30.6, 0, dark); box(W + 1.6, .6, D + 1.6, 0, 32.1, 0, con); block(32.4, 75.6); box(W + 1.6, .8, D + 1.6, 0, 75.9, 0, con);
+    const v = new T.CylinderGeometry(4, 4, W - 2, 20, 1, false, 0, PI); v.rotateZ(PI / 2); v.rotateX(-PI / 2); add(v, 0, 76.3, 0, con);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('col', new T.Float32BufferAttribute(C, 3)); this.solid(g);
+  }
+  // which building is under this point of the screen
+  pick(nx, ny) {
+    const ray = this.ray ||= new T.Raycaster(); ray.setFromCamera(new T.Vector2(nx, ny), this.cam); const h = ray.intersectObjects(this.chunks.map(c => c.me), false)[0]; if (!h) return -1;
+    return h.object.geometry.attributes.bid.array[h.object.geometry.index.array[h.faceIndex * 3]] | 0;
+  }
+  project(v) { return (this.pj ||= new T.Vector3()).set(v.x, v.y, v.z).project(this.cam); }
+  select(i) { this.U.uSel.value = i; }
+
   // ---------------------------------------------------------------- cars and street lamps
-  cars(N) {
+  async cars(N, url) {
+    const body = url ? await (await fetch(url)).json() : null;
     const roads = this.main.map(({ c, p }) => { const cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { c, p, cum, len: cum[cum.length - 1] }; }).filter(r => r.len > 60 && r.p.some(q => this.quads.some(z => q[0] > z[0] - 250 && q[0] < z[2] + 250 && q[1] > z[1] - 250 && q[1] < z[3] + 250))); let tot = 0; for (const r of roads) { r.at = tot; tot += r.len * (r.c === 2 ? 1.6 : 1); }
     // a saloon seen from above: body, cabin with dark glass, lights; x is forward
     const P = [], NR = [], C = [], face = (a, b, c, d, col) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; for (const q of [a, b, c, a, c, d]) { P.push(...q); NR.push(n[0] / l, n[1] / l, n[2] / l); C.push(...col); } };
@@ -282,24 +305,26 @@ export class City {
     for (const s of [1, -1]) { face([-2.2, .3, .86 * s], [2.2, .3, .86 * s], [2.05, .84, .88 * s], [-2.2, .88, .88 * s], PAINT); face([-1.55, .9, .88 * s], [1.05, .9, .88 * s], [.35, 1.43, .67 * s], [-.95, 1.40, .67 * s], GL); for (const x of [-1.35, 1.35]) face([x - .33, 0, .89 * s], [x + .33, 0, .89 * s], [x + .30, .62, .89 * s], [x - .30, .62, .89 * s], BLK); for (const z of [.52]) { face([2.21, .52, z * s - .2], [2.21, .52, z * s + .2], [2.21, .74, z * s + .2], [2.21, .74, z * s - .2], [9, 8, 6]); face([-2.26, .62, z * s - .22], [-2.26, .62, z * s + .22], [-2.26, .82, z * s + .22], [-2.26, .82, z * s - .22], [9, .5, .2]); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(NR, 3)); g.setAttribute('col', new T.Float32BufferAttribute(C, 3));
     const m = this.mat('in vec3 col; out vec3 vw,vn,vc; flat out float vl; void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vw=w.xyz; vn=mat3(instanceMatrix)*normal; vl=col.r>8.?(col.g>4.?1.:2.):0.; vc=col.r>1.5&&vl<.5?instanceColor:col; gl_Position=projectionMatrix*viewMatrix*w; }', 'in vec3 vw,vn,vc; flat in float vl; void main(){ vec3 n=normalize(vn); if(!gl_FrontFacing) n=-n; float d=distance(cameraPosition,vw); vec3 v=normalize(cameraPosition-vw), r=reflect(-v,n); vec3 a=vl>.5?vec3(.35):vc; vec3 c=a*lightOn(n,.85,shadow(vw,n))+skyBase(abs(r.y))*(.03+.4*pow(1.-max(dot(n,v),0.),5.)); c+=uSunCol*pow(max(dot(r,uSunDir),0.),60.)*.25; if(vl>.5) c+=(vl<1.5?vec3(1.,.86,.62)*7.:vec3(1.,.07,.03)*3.2)*uLights; O=vec4(finish(air(c,d)),1.); }', { side: T.DoubleSide });
+    if (body) { const B = body.car0, q = new T.BufferGeometry(), c = []; for (let i = 0; i < B.c.length; i += 3) { const r = B.c[i], gg = B.c[i + 1], b = B.c[i + 2], pt = r === B.paint[0] && gg === B.paint[1] && b === B.paint[2], y = B.p[i + 1]; if (pt) c.push(2, 2, 2); else if (r > 110 && gg < 70) c.push(9, .5, .2); else if (r > 190 && y > .5) c.push(9, 8, 6); else c.push((r / 255) ** 2, (gg / 255) ** 2, (b / 255) ** 2); } q.setAttribute('position', new T.Float32BufferAttribute(B.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(B.n, 3)); q.setAttribute('col', new T.Float32BufferAttribute(c, 3)); q.setIndex(B.i); this.fine = new T.InstancedMesh(q, m, 260); this.fine.frustumCulled = false; this.fine.setColorAt(0, new T.Color()); this.S.add(this.fine); }
     const o = this.carMesh = new T.InstancedMesh(g, m, N), K = new T.Color(), col = [[.62, .61, .58], [.62, .61, .58], [.30, .31, .32], [.02, .02, .022], [.16, .012, .010], [.62, .27, .015], [.62, .27, .015], [.075, .085, .095]]; o.frustumCulled = false; this.S.add(o);
-    this.fleet = []; let k = 0; for (let i = 0; i < N; i++) { const t = (i * 7919 % N + .5) / N * tot; k = roads.findIndex((r, j) => j === roads.length - 1 || roads[j + 1].at > t); const r = roads[k], dir = i % 2 ? 1 : -1; this.fleet.push({ r, s: hash(i * 1.3) * r.len, v: 8 + 7 * hash(i * 2.1), dir, ln: r.c === 2 ? 1.9 + 3.4 * (i >> 1 & 1) : 1.9 }); K.setRGB(...col[i * 5 % 8]); o.setColorAt(i, K); }
+    this.fleet = []; let k = 0; for (let i = 0; i < N; i++) { const t = (i * 7919 % N + .5) / N * tot; k = roads.findIndex((r, j) => j === roads.length - 1 || roads[j + 1].at > t); const r = roads[k], dir = i % 2 ? 1 : -1; this.fleet.push({ r, s: hash(i * 1.3) * r.len, v: 8 + 7 * hash(i * 2.1), dir, ln: r.c === 2 ? 1.9 + 3.4 * (i >> 1 & 1) : 1.9 }); this.fleet[i].col = col[i * 5 % 8]; o.setColorAt(i, K); }
     // pools of headlight on the road ahead
     const pg = new T.PlaneGeometry(13, 5); pg.rotateX(-PI / 2); pg.translate(8, .12, 0); const pm = this.mat('out vec2 q; out vec3 vw; void main(){ q=uv; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vw=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', 'in vec2 q; in vec3 vw; void main(){ vec2 p=vec2(q.x,(q.y-.5)*2.); float a=smoothstep(0.,.18,p.x)*pow(1.-p.x,1.5)*exp(-p.y*p.y*3.5/(.25+p.x)); float d=distance(cameraPosition,vw); O=vec4(vec3(1.,.78,.48)*a*.34*uLights*exp(-d/1500.),1.); }', { transparent: true, depthWrite: false, blending: T.AdditiveBlending });
-    this.beams = new T.InstancedMesh(pg, pm, N); this.beams.instanceMatrix = o.instanceMatrix; this.beams.frustumCulled = false; this.beams.renderOrder = 4; this.S.add(this.beams);
+    this.beams = new T.InstancedMesh(pg, pm, N); this.beams.instanceMatrix = o.instanceMatrix; this.beams.frustumCulled = false; this.beams.renderOrder = 4; this.S.add(this.beams); if (this.fine) { this.beams2 = new T.InstancedMesh(pg, pm, 260); this.beams2.instanceMatrix = this.fine.instanceMatrix; this.beams2.frustumCulled = false; this.beams2.renderOrder = 4; this.S.add(this.beams2); }
   }
   drive(dt, frac, speed) {
-    const o = this.carMesh; if (!o) return; const n = Math.round(this.fleet.length * clamp(frac, 0, 1)), M = o.instanceMatrix.array; o.count = this.beams.count = n; this.beams.visible = this.U.uLights.value > .05;
+    const o = this.carMesh; if (!o) return; const n = Math.round(this.fleet.length * clamp(frac, 0, 1)), M = o.instanceMatrix.array, e = this.cam.position, F = this.fine, near = 420 * 420; let k = 0, f = 0; this.beams.visible = this.U.uLights.value > .05; if (this.beams2) this.beams2.visible = this.beams.visible;
     for (let i = 0; i < n; i++) { const c = this.fleet[i], r = c.r; c.s = (c.s + c.dir * c.v * speed * dt + r.len) % r.len; let a = 0, b = r.cum.length - 1; while (b - a > 1) { const m = a + b >> 1; if (r.cum[m] <= c.s) a = m; else b = m; }
       const p = r.p[a], q = r.p[b], l = r.cum[b] - r.cum[a] || 1, t = (c.s - r.cum[a]) / l, ux = (q[0] - p[0]) / l * c.dir, uy = (q[1] - p[1]) / l * c.dir, x = lerp(p[0], q[0], t) + uy * c.ln, y = lerp(p[1], q[1], t) - ux * c.ln; let z = this.deckZ(x, y); c.z = z = c.z === undefined ? z : lerp(c.z, z, .3); if (z < .3) z = .2;
-      M.set([ux, 0, -uy, 0, 0, 1, 0, 0, uy, 0, ux, 0, x, z, -y, 1], i * 16); }
-    o.instanceMatrix.needsUpdate = true;
+      const d = (x - e.x) ** 2 + (z - e.y) ** 2 + (y + e.z) ** 2, C = o.instanceColor.array, T4 = [ux, 0, -uy, 0, 0, 1, 0, 0, uy, 0, ux, 0, x, z, -y, 1]; if (d > 2.5e7) continue;
+      if (F && d < near && f < 260) { F.instanceMatrix.array.set(T4, f * 16); F.instanceColor.array.set(c.col, f * 3); f++; } else { M.set(T4, k * 16); C.set(c.col, k * 3); k++; } }
+    o.count = k; o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; if (F) { F.count = f; F.instanceMatrix.needsUpdate = F.instanceColor.needsUpdate = true; } this.beams.count = k; if (this.beams2) this.beams2.count = f;
   }
   lamps() {
     const P = []; for (const { c, p } of this.main) { let s = 14, side = 1; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!l) continue; while (s < l) { const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, x = a[0] + ux * s, y = a[1] + uy * s, w = (c === 2 ? 8.4 : 5) * side; P.push(x - uy * w, this.deckZ(x, y) + 8.5, -(y + ux * w)); side = -side; s += this.mobile ? 60 : 30; } s -= l; } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
     const m = this.mat('uniform vec2 uRes; uniform float uLights; out float vd; void main(){ vec4 q=viewMatrix*vec4(position,1.); vd=-q.z; gl_Position=projectionMatrix*q; gl_PointSize=uLights<.02?0.:clamp(uRes.y*5.5/vd,2.2,uRes.y*.10); }', 'in float vd; void main(){ if(uLights<.02) discard; vec2 q=gl_PointCoord*2.-1.; float r=length(q); float a=exp(-r*r*70.)*1.6+pow(max(0.,1.-r),3.)*.22; O=vec4(vec3(1.,.66,.34)*a*uLights*mix(.25,1.,exp(-vd/2600.)),1.); }', { transparent: true, depthWrite: false, blending: T.AdditiveBlending });
-    const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 5; this.S.add(o); this.lampCount = P.length / 3;
+    const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 5; o.userData.flat = true; this.S.add(o); this.lampCount = P.length / 3;
   }
 
   // ---------------------------------------------------------------- shadows: one sharp map near the camera, one wide map behind it
@@ -320,6 +345,15 @@ export class City {
       U.uSh0.value = U.uSh1.value = this.blank ||= this.blankDepth(); R.setRenderTarget(s.t); R.clear(); R.render(this.SS, c); R.setRenderTarget(null); U.uSh0.value = this.sm[0].t.depthTexture; U.uSh1.value = this.sm[1].t.depthTexture;
     }); this.shadowDirty = false;
   }
+  // the river mirrors the banks when the camera is low enough to see it
+  drawMirror() {
+    const c = this.cam, U = this.U, k = this.mirror ? smooth(620, 380, c.position.y) : 0; U.uReflOn.value = 0; if (k <= 0) return; const w = Math.round(U.uRes.value.x * .45), h = Math.round(U.uRes.value.y * .45);
+    if (!this.mr) { this.mr = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); this.mc = new T.PerspectiveCamera(); } if (this.mr.width !== w || this.mr.height !== h) this.mr.setSize(w, h);
+    const m = this.mc, d = c.getWorldDirection(new T.Vector3()); m.position.set(c.position.x, -c.position.y, c.position.z); m.up.set(0, 1, 0); m.lookAt(m.position.x + d.x, m.position.y - d.y, m.position.z + d.z); m.projectionMatrix.copy(c.projectionMatrix); m.projectionMatrixInverse.copy(c.projectionMatrixInverse); m.matrixAutoUpdate = true; m.updateMatrixWorld();
+    const hid = []; for (const o of this.S.children) if (o.visible && (o.userData.flat || (o.isGroup) || (o.userData.c && c.position.distanceTo(o.userData.c) - o.userData.r > 1500) || (o.userData.far && c.position.distanceTo(o.geometry.boundingSphere.center) - o.geometry.boundingSphere.radius > 2600))) { o.visible = false; hid.push(o); }
+    this.skyMatrix(m); U.uRaw.value = 1; const on = U.uShOn.value; U.uShOn.value = 0; const R = this.R; R.setRenderTarget(this.mr); R.clear(); R.render(this.S, m); R.setRenderTarget(null); U.uShOn.value = on; U.uRaw.value = 0; for (const o of hid) o.visible = true; U.uRefl.value = this.mr.texture; U.uReflOn.value = k;
+  }
+  skyMatrix(c) { const e = this.inv.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse).elements, p = c.position; for (let i = 0; i < 4; i++) { e[i * 4] -= p.x * e[i * 4 + 3]; e[i * 4 + 1] -= p.y * e[i * 4 + 3]; e[i * 4 + 2] -= p.z * e[i * 4 + 3]; } }
   blankDepth() { const d = new T.DepthTexture(1, 1, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; const t = new T.WebGLRenderTarget(1, 1, { depthTexture: d }); this.R.setRenderTarget(t); this.R.clear(); this.R.setRenderTarget(null); return d; }
 
   // ---------------------------------------------------------------- the simulation's colours
@@ -340,12 +374,11 @@ export class City {
     U.uNight.value = smooth(9, -3, s.el); U.uLights.value = smooth(13, 3, s.el); const hh = ((h % 24) + 24) % 24; U.uLit.value = hh < 5 ? lerp(.30, .10, smooth(0, 3, hh)) : hh < 8 ? lerp(.10, .34, smooth(4.5, 6, hh)) : hh > 21 ? lerp(.62, .30, smooth(21, 24, hh)) : .62;
   }
   render(dt) {
-    this.tick = (this.tick || 0) + 1; const U = this.U, c = this.cam; U.uTime.value += dt; c.updateMatrixWorld(); const h = c.position.y, p0 = c.position; U.uLn.value = this.ln * (1 + Math.max(0, h - 500) / 620); U.uFogStart.value = 90 + Math.max(0, h - 500) * .9;
+    this.tick = (this.tick || 0) + 1; const U = this.U, c = this.cam; U.uTime.value += dt; c.updateMatrixWorld(); const h = c.position.y, p0 = c.position; U.uLn.value = this.ln * (1 + Math.max(0, h - 160) / 330); U.uFogStart.value = 90 + Math.max(0, h - 500) * .9;
     for (const ch of this.chunks) if (ch.roofs) { const d = c.position.distanceTo(ch.c) - ch.r * .7, on = d < (this.mobile ? 350 : 800); if (on && !ch.junk && !this.busy) { this.clutter(ch); this.busy = true; } if (ch.junk) ch.junk.visible = on; } this.busy = false;
     const F = this.fr ||= new T.Frustum(), B = this.ball ||= new T.Sphere(); F.setFromProjectionMatrix(this.pv ||= new T.Matrix4()); this.pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); F.setFromProjectionMatrix(this.pv);
     for (const o of this.wood || []) { const u = o.userData, d = Math.max(1, p0.distanceTo(u.c) - u.r); B.center.copy(u.c); B.radius = u.r; o.visible = u.on && d < 9000 && F.intersectsSphere(B); o.geometry.instanceCount = Math.ceil(u.n * clamp(this.leaf * 900 / d, .12, 1)); if (u.s) u.s.visible = u.on && d < 1500; }
-    this.drawShadows(); this.inv.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); const e = this.inv.elements; // directions only, so the camera's own place is taken out
-    const p = c.position; for (let i = 0; i < 4; i++) { e[i * 4] -= p.x * e[i * 4 + 3]; e[i * 4 + 1] -= p.y * e[i * 4 + 3]; e[i * 4 + 2] -= p.z * e[i * 4 + 3]; }
-    this.R.info.reset(); this.R.clear(); this.R.render(this.S, c);
+    this.drawShadows(); this.R.info.reset(); this.drawMirror(); this.skyMatrix(c); // directions only, so the camera's own place is taken out
+    this.R.clear(); this.R.render(this.S, c);
   }
 }

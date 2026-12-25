@@ -1,5 +1,6 @@
+import { City, sunFor } from './city.js?v=20261225';
+
 (() => {
-'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const fmt = (v, d = 1) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -78,126 +79,30 @@ const KPI = [
 ];
 const KV = (c, q) => q.pct ? c[q.k] * 100 : c[q.k];
 
-// ---------------------------------------------------------------- 3D city
+// ---------------------------------------------------------------- 3D city (drawn by city.js)
 const canvas = $('#gl');
 let R3 = null;
 function initGL() {
-  let ren;
-  try { ren = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: MOBILE ? 'default' : 'high-performance' }); } catch (e) { return null; }
-  ren.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.25 : 1.6)); ren.setSize(innerWidth, innerHeight, false);
-  // phones run out of GPU memory with shadows on and the browser drops the 3D context, which looks like flicker
+  let c; try { c = new City(canvas, { mobile: MOBILE, still: RM }); } catch (e) { console.error(e); return null; }
+  // phones can drop the 3D context when they run out of memory
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); document.body.classList.add('gl-lost'); });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
-  ren.shadowMap.enabled = !MOBILE; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.outputEncoding = THREE.sRGBEncoding;
-  ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.05;
-  const S = new THREE.Scene(); S.fog = new THREE.Fog(0xd9cfc0, 4000, 12000); S.background = new THREE.Color(0xd9cfc0);
-  const cam = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 5, 40000);
   // a phone's address bar showing or hiding changes the height a little; resizing the canvas on every change makes it blink
   let lastW = innerWidth, lastH = innerHeight, rt = 0;
-  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 140) return; lastW = innerWidth; lastH = innerHeight;
-    ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }, 150); });
-  const hemi = new THREE.HemisphereLight(0xcfe0ea, 0x8a6f4a, .55); S.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffd9a8, 1.5); sun.castShadow = !MOBILE; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; S.add(sun); S.add(sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshLambertMaterial({ color: 0xbea98a })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.1; ground.receiveShadow = true; S.add(ground);
-  // facade texture: 2x2 windows per tile; the emissive copy lights 3 of 4 windows at night
-  const tex = (lit) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    g.fillStyle = lit ? '#000' : '#fff'; g.fillRect(0, 0, 128, 128);
-    [[14, 18, 1], [78, 18, 1], [14, 82, 0], [78, 82, 1]].forEach(([x, y, on]) => { g.fillStyle = lit ? (on ? '#ffcf86' : '#000') : '#8c9796'; g.fillRect(x, y, 36, 26); if (!lit) { g.fillStyle = '#b9c4c2'; g.fillRect(x, y, 36, 5); } });
-    if (!lit) { g.fillStyle = '#e6e0d4'; g.fillRect(0, 56, 128, 8); g.fillRect(0, 120, 128, 8); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding; return t; };
-  const bmat = new THREE.MeshLambertMaterial({ map: tex(false), emissiveMap: tex(true), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, side: THREE.DoubleSide });
-  return { ren, S, cam, hemi, sun, bmat, chunks: [], cars: null, roads: [] };
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth === lastW && MOBILE && Math.abs(innerHeight - lastH) < 140) return; lastW = innerWidth; lastH = innerHeight; c.resize(innerWidth, innerHeight); }, 150); });
+  return c;
 }
-const BASECOL = [0xe2d6c2, 0xece4d6, 0xf4f1ea, 0xff5a4e, 0xcfc6b6, 0xe9e1cf].map(c => new THREE.Color(c));
-function flat(arr, y, mat, shadow) {
-  const pos = [];
-  for (const r of arr) { const c = []; for (let i = 0; i < r.length; i += 2) c.push(new THREE.Vector2(r[i], r[i + 1])); if (c.length < 3) continue;
-    let tri; try { tri = THREE.ShapeUtils.triangulateShape(c, []); } catch (e) { continue; } for (const t of tri) for (const k of t) pos.push(c[k].x, y, -c[k].y); }
-  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const n = new Float32Array(pos.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; ge.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-  mat.side = THREE.DoubleSide; const me = new THREE.Mesh(ge, mat); me.receiveShadow = !!shadow; R3.S.add(me); return me;
-}
-function ribbons(lines, w, y, mat) {
-  const pos = [];
-  for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) { const x0 = l[i], y0 = l[i + 1], x1 = l[i + 2], y1 = l[i + 3], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
-    pos.push(x0 + nx, y, -(y0 + ny), x0 - nx, y, -(y0 - ny), x1 + nx, y, -(y1 + ny), x0 - nx, y, -(y0 - ny), x1 - nx, y, -(y1 - ny), x1 + nx, y, -(y1 + ny)); }
-  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const n = new Float32Array(pos.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; ge.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-  mat.side = THREE.DoubleSide; const me = new THREE.Mesh(ge, mat); me.receiveShadow = true; R3.S.add(me); return me;
-}
-function buildChunk(list, zidx, g0) {
-  const pos = [], uv = [], col = [], spans = [], all = [];
-  list.forEach((b, j) => {
-    const top = b[0], base = b[1], cat = b[2]; if (top <= base || cat === 3) return;
-    let pts = []; for (let i = 3; i < b.length; i += 2) pts.push([b[i], b[i + 1]]);
-    let A = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; A += p[0] * q[1] - q[0] * p[1]; } if (A < 0) pts.reverse();
-    const shade = .86 + ((b[3] * 7 + b[4] * 13) % 17) / 100, c = BASECOL[cat].clone().multiplyScalar(shade);
-    const start = pos.length / 3; let u = 0; const v0 = base / 6.6, v1 = top / 6.6;
-    for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), u1 = u + L / 8;
-      const P = [[p[0], base, -p[1], u, v0], [q[0], base, -q[1], u1, v0], [q[0], top, -q[1], u1, v1], [p[0], top, -p[1], u, v1]];
-      for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(P[k][0], P[k][1], P[k][2]); uv.push(P[k][3], P[k][4]); col.push(c.r * .9, c.g * .9, c.b * .9); } u = u1; }
-    const v2 = pts.map(p => new THREE.Vector2(p[0], p[1])); let tri = []; try { tri = THREE.ShapeUtils.triangulateShape(v2, []); } catch (e) {}
-    for (const t of tri) for (const k of t) { pos.push(v2[k].x, top, -v2[k].y); uv.push(.02, .98); col.push(c.r * 1.04, c.g * 1.04, c.b * 1.04); }
-    if (zidx[j] >= 0) spans.push([zidx[j], start, pos.length / 3 - start, shade, cat]);
-    all.push([g0 + j, start, pos.length / 3 - start]);
-  });
-  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  ge.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ge.computeVertexNormals();
-  const me = new THREE.Mesh(ge, R3.bmat); me.castShadow = me.receiveShadow = true; R3.S.add(me);
-  R3.chunks.push({ ge, spans, all, me });
-}
-function trees(list) {
-  if (MOBILE) list = list.filter((_, i) => i % 3 === 0);
-  const n = list.length, crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x4f6d32 }), n),
-    trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.18, .25, 1, 5), new THREE.MeshLambertMaterial({ color: 0x6b5338 }), n);
-  const Mx = new THREE.Matrix4(), q = new THREE.Quaternion(), C2 = new THREE.Color();
-  list.forEach((t, i) => { const h = Math.max(4, Math.min(14, (t[2] >= 30 ? 7 + (i % 5) : t[2]) || 8)), r = h * .36;
-    crown.setColorAt(i, C2.setHSL(.24 + ((i * 37) % 11) / 150, .42, .22 + ((i * 53) % 9) / 100));
-    Mx.compose(new THREE.Vector3(t[0], h - r * .9, -t[1]), q, new THREE.Vector3(r, r * .9, r)); crown.setMatrixAt(i, Mx);
-    Mx.compose(new THREE.Vector3(t[0], (h - r) / 2, -t[1]), q, new THREE.Vector3(1, h - r, 1)); trunk.setMatrixAt(i, Mx); });
-  crown.castShadow = trunk.castShadow = true; R3.S.add(crown); R3.S.add(trunk);
-}
-function tower() { // Presidency Tower from its 18 OSM parts
-  const T = new THREE.Group(), x0 = -2405, x1 = -2378, y0 = -1718, y1 = -1694, W = x1 - x0, D = y1 - y0; T.position.set((x0 + x1) / 2, 0, -(y0 + y1) / 2); R3.S.add(T);
-  const con = new THREE.MeshStandardMaterial({ color: 0xe8e0cf, roughness: .82 }), glass = new THREE.MeshStandardMaterial({ color: 0x22343c, roughness: .18, metalness: .6, emissive: 0xffb766, emissiveIntensity: 0 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a3f3d, roughness: .9 });
-  const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; T.add(o); return o; };
-  box(17, 10.8, 15, 0, 5.4, 0, glass);
-  for (let i = 0; i <= 6; i++) for (const s of [-1, 1]) { box(1, 10.8, 1, -W / 2 + .5 + i * (W - 1) / 6, 5.4, s * (D / 2 - .5), con); box(1, 10.8, 1, s * (W / 2 - .5), 5.4, -D / 2 + .5 + i * (D - 1) / 6, con); }
-  box(W + 2, .6, D + 2, 0, 10.5, 0, con);
-  const block = (b, t) => { const h = t - b; box(W - 1.2, h, D - 1.2, 0, b + h / 2, 0, glass); const fl = Math.round(h / 3.6);
-    for (let i = 0; i <= 15; i++) for (const s of [-1, 1]) box(.32, h, .9, -W / 2 + i * W / 15, b + h / 2, s * D / 2, con);
-    for (let i = 1; i < 13; i++) for (const s of [-1, 1]) box(.9, h, .32, s * W / 2, b + h / 2, -D / 2 + i * D / 13, con);
-    for (let f = 0; f <= fl; f++) { const y = b + f * h / fl; box(W + .9, .38, 1.1, 0, y, D / 2, con); box(W + .9, .38, 1.1, 0, y, -D / 2, con); box(1.1, .38, D + .9, W / 2, y, 0, con); box(1.1, .38, D + .9, -W / 2, y, 0, con); } };
-  block(10.8, 28.8); box(17, 3.6, 15, 0, 30.6, 0, dark); box(W + 1.6, .6, D + 1.6, 0, 32.1, 0, con); block(32.4, 75.6); box(W + 1.6, .8, D + 1.6, 0, 75.9, 0, con);
-  const cr = new THREE.Shape(), r = 4; cr.moveTo(-W / 2 + r, -r); cr.lineTo(W / 2 - r, -r); cr.absarc(W / 2 - r, 0, r, -Math.PI / 2, Math.PI / 2); cr.lineTo(-W / 2 + r, r); cr.absarc(-W / 2 + r, 0, r, Math.PI / 2, Math.PI * 1.5);
-  const cg = new THREE.ExtrudeGeometry(cr, { depth: 6.3, bevelEnabled: false }); cg.rotateX(-Math.PI / 2); const cm = new THREE.Mesh(cg, con); cm.position.set(0, 76.3, 1); cm.castShadow = true; T.add(cm);
-  R3.glass = glass;
-}
-function cars(lines) { // moving cars on the main roads, as many as the simulated traffic index says
-  const roads = lines.filter(l => l.length >= 4).map(l => { const pts = []; for (let i = 0; i < l.length; i += 2) pts.push([l[i], l[i + 1]]); const cum = [0];
-    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] }; }).filter(r => r.len > 80);
-  const N = MOBILE ? 500 : 1400, mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(9, 3.2, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
-  const C = new THREE.Color(), list = [];
-  for (let i = 0; i < N; i++) { const r = roads[(i * 7919) % roads.length]; list.push({ r, s: (i * 131.7) % r.len, v: 9 + (i % 7), dir: i % 2 ? 1 : -1, cx: (r.pts[0][0] + r.pts[r.pts.length - 1][0]) / 2 });
-    mesh.setColorAt(i, C.set(i % 2 ? 0xfff3d6 : 0xff5a4e)); }
-  R3.S.add(mesh); R3.cars = { mesh, list, N };
-}
-function moveCars(dt, frac, speed) {
-  const c = R3.cars; if (!c) return; const Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-  const n = Math.round(c.N * Math.min(1, frac)); c.mesh.count = n;
-  for (let i = 0; i < n; i++) { const o = c.list[i], r = o.r; o.s = (o.s + o.dir * o.v * speed * dt * 6 + r.len) % r.len;
-    let k = 1; while (k < r.cum.length - 1 && r.cum[k] < o.s) k++; const a = r.pts[k - 1], b = r.pts[k], t = (o.s - r.cum[k - 1]) / ((r.cum[k] - r.cum[k - 1]) || 1);
-    V.set(a[0] + (b[0] - a[0]) * t, 2, -(a[1] + (b[1] - a[1]) * t)); Q.setFromAxisAngle(Y, Math.atan2(b[1] - a[1], b[0] - a[0]));
-    Mx.compose(V, Q, S1); c.mesh.setMatrixAt(i, Mx); }
-  c.mesh.instanceMatrix.needsUpdate = true;
-}
+// picture quality steps down until the computer keeps up, and never below what stays readable
+const QUALITY = [{ r: 1, sh: 1, leaf: 1, mir: 1 }, { r: .8, sh: 1, leaf: .7, mir: 1 }, { r: .7, sh: 1, leaf: .5, mir: 0 }, { r: .62, sh: 0, leaf: .35, mir: 0 }, { r: .5, sh: 0, leaf: .2, mir: 0 }];
+let qual = 0;
+function setQuality(i) { qual = Math.max(0, Math.min(QUALITY.length - 1, i)); const q = QUALITY[qual]; R3.leaf = q.leaf; R3.mirror = !!q.mir && !MOBILE; R3.U.uShOn.value = q.sh && !MOBILE ? 1 : 0; R3.shadowDirty = true; R3.setRatio(Math.max(.6, R3.maxRatio * q.r)); }
 
 // colour ramps
 const RAMPS = {
-  temp: { lo: 25, hi: 54, t: 'Air temperature', u: '°C', stops: [[25, '#2f6db5'], [33, '#86c9c0'], [40, '#f4f1ea'], [45, '#f28c28'], [49, '#ff5a4e'], [54, '#7a0c2e']] },
-  traffic: { lo: 0, hi: 1.3, t: 'Traffic index', u: '', stops: [[0, '#3a4258'], [.25, '#e8e1d2'], [.6, '#f28c28'], [1, '#ff5a4e'], [1.3, '#7a0c2e']] },
-  power: { lo: 0, hi: 1, t: 'Electricity use (share of the busiest zone)', u: '', stops: [[0, '#26304a'], [.25, '#1f9a74'], [.55, '#f4f1ea'], [.8, '#f28c28'], [1, '#ff5a4e']] },
-  no2: { lo: 10, hi: 80, t: 'NO₂ air pollution', u: 'µg/m³', stops: [[10, '#1f9a74'], [25, '#f4f1ea'], [40, '#f28c28'], [60, '#ff5a4e'], [80, '#7a0c2e']] },
+  temp: { lo: 25, hi: 54, t: 'Air temperature', u: '°C', stops: [[25, '#3c6d8f'], [33, '#8db5a8'], [40, '#f0e2c2'], [45, '#eb9a3e'], [49, '#d14e22'], [54, '#6b0f1c']] },
+  traffic: { lo: 0, hi: 1.3, t: 'Traffic index', u: '', stops: [[0, '#4c5a63'], [.25, '#efe1c4'], [.6, '#eb9a3e'], [1, '#d14e22'], [1.3, '#6b0f1c']] },
+  power: { lo: 0, hi: 1, t: 'Electricity use (share of the busiest zone)', u: '', stops: [[0, '#3a4a52'], [.25, '#6f9c8c'], [.55, '#f0e2c2'], [.8, '#eb9a3e'], [1, '#d14e22']] },
+  no2: { lo: 10, hi: 80, t: 'NO₂ air pollution', u: 'µg/m³', stops: [[10, '#6f9c8c'], [25, '#f0e2c2'], [40, '#eb9a3e'], [60, '#d14e22'], [80, '#6b0f1c']] },
 };
 const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 function ramp(L, v) { const s = L.stops; if (v <= s[0][0]) return hex(s[0][1]); for (let i = 1; i < s.length; i++) if (v <= s[i][0]) { const t = (v - s[i - 1][0]) / (s[i][0] - s[i - 1][0]), a = hex(s[i - 1][1]), b = hex(s[i][1]); return a.map((x, j) => x + (b[j] - x) * t); } return hex(s[s.length - 1][1]); }
@@ -207,23 +112,19 @@ function zoneValue(zr, layer, h, maxPow) {
 }
 function recolor(src, hour, layer) {
   src = src || R; hour = hour == null ? st.hour : hour; layer = layer || st.layer;
-  if (!R3 || !src) return; const L = RAMPS[layer], h = hour;
+  if (!R3 || !src) return; const real = layer === 'none', L = RAMPS[real ? 'temp' : layer], h = hour;
   let maxPow = 0; for (const zr of BASE.zones) for (let k = 0; k < 24; k++) maxPow = Math.max(maxPow, zr.kwh[k] / zr.z.fa);
-  paint(src.zones.map(zr => ramp(L, zoneValue(zr, layer, h, maxPow))));
+  R3.paint(src.zones.map(zr => ramp(L, zoneValue(zr, real ? 'temp' : layer, h, maxPow))));
+  $('.legend').hidden = real; if (real) return;
   $('#lg-bar').style.background = `linear-gradient(90deg,${L.stops.map(([v, c]) => `${c} ${((v - L.lo) / (L.hi - L.lo) * 100).toFixed(0)}%`).join(',')})`;
   $('#lg-t').textContent = `${L.t} at ${hh(h)}`;
   $('#lg-a').textContent = layer === 'power' ? 'low' : L.lo + (L.u ? ' ' + L.u : ''); $('#lg-b').textContent = layer === 'power' ? 'highest' : L.hi + (L.u ? ' ' + L.u : '');
 }
-function paint(zc) {
-  for (const ch of R3.chunks) { const a = ch.ge.attributes.color.array;
-    for (const [zi, start, count, shade] of ch.spans) { const c = zc[zi]; for (let v = start; v < start + count; v++) { a[v * 3] = c[0] * shade; a[v * 3 + 1] = c[1] * shade; a[v * 3 + 2] = c[2] * shade; } }
-    ch.ge.attributes.color.needsUpdate = true; }
-}
 
 // camera rig
 const CAMS = {
-  hero: { t: [-300, 200], d: 5200, p: 60, a: 20 }, both: { t: [-150, 150], d: 4400, p: 52, a: -10 }, karrada: { t: [1500, 950], d: 1900, p: 58, a: 30 },
-  jadriyah: { t: [-1300, -600], d: 2500, p: 55, a: 200 }, campusv: { t: [-2050, -1750], d: 1500, p: 60, a: 210 },
+  both: { t: [-150, 120], d: 4300, p: 56, a: 20 }, karrada: { t: [1330, 860], d: 1500, p: 66, a: 40 },
+  jadriyah: { t: [-1450, -350], d: 2100, p: 64, a: 62 }, campusv: { t: [-2150, -1650], d: 1450, p: 66, a: 60 },
   compare: { t: [900, 800], d: 1100, p: 70, a: 120 }, bench: { t: [-500, 0], d: 6400, p: 42, a: 300 },
   campus: { t: [-2391, -1706], d: 340, p: 72, a: 225, h: 36 }, data: { t: [0, 0], d: 7200, p: 55, a: 0 },
 };
@@ -232,51 +133,90 @@ const PINS = [
   { p: [-2390, -1706, 86], en: 'Presidency Tower', ar: 'برج رئاسة الجامعة', on: ['campusv', 'campus'] }, { p: [-2000, -1850, 40], en: 'University of Baghdad', ar: 'جامعة بغداد', on: ['jadriyah'] },
   { p: [-2458, -1754, 15], en: 'Central Library', ar: 'المكتبة المركزية', on: ['campus'] },
 ];
-let camKey = 'hero';
+let camKey = 'both';
 const cs = { tx: -300, ty: 200, d: 9000, p: 60, a: -20, h: 0 }; let from = { ...cs }, to = { ...cs }, t0 = 0, dur = 1, drift = 0;
 function flyTo(key) { const c = CAMS[key]; if (!c) return; camKey = key; cs.a += drift; drift = 0; from = { ...cs }; let a = c.a; while (a - cs.a > 180) a -= 360; while (a - cs.a < -180) a += 360;
   to = { tx: c.t[0], ty: c.t[1], d: c.d, p: c.p, a, h: c.h || 0 }; t0 = performance.now(); dur = RM ? 1 : 2600; }
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-function sunFor(hour) { const el = Math.sin(Math.PI * (hour - 5.6) / 13.8) * 72; return { el, az: 90 + (hour - 6) * 15 }; }
-let page = 'home', HOME_R = null, homeHour = 5, lastHomeH = -1, tourI = 0, tourT = 0;
-const TOUR = ['hero', 'karrada', 'jadriyah', 'campusv', 'campus'];
-const TOURCAP = { hero: '', karrada: '', jadriyah: '', campusv: '', campus: '' };
+let page = 'home', HOME_R = null, lastHomeH = -1, filmOn = false;
+// the day as a line: demand hour by hour from the twin, and where we stand on it
+let DAY = null;
+function dayLine(x) {
+  if (!DAY) { const mw = Array.from({ length: 24 }, (_, h) => HOME_R.dist.jadriyah.hourly.mw[h] + HOME_R.dist.karrada.hourly.mw[h]), lo = Math.min(...mw), hi = Math.max(...mw); DAY = mw.map((v, h) => [h * 10, 36 - (v - lo) / (hi - lo) * 32]); $('#day-all').setAttribute('d', 'M' + DAY.map(p => p.join(' ')).join('L')); }
+  const h = Math.min(22.99, x % 24), i = Math.floor(h), t = h - i, e = [h * 10, DAY[i][1] + (DAY[i + 1][1] - DAY[i][1]) * t]; $('#day-past').setAttribute('d', 'M' + [...DAY.slice(0, i + 1), e].map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'));
+}
 function homeTick(dt) {
-  homeHour += dt * (RM ? 0 : 1.1); if (homeHour >= 24) homeHour -= 24;
-  const h = Math.floor(homeHour); if (h !== lastHomeH) { lastHomeH = h; recolor(HOME_R, h, 'temp'); const c = combine(HOME_R, 'both');
-    $('#tl-clock').textContent = hh(h); { const pc = $('#p-clock'); if (pc) pc.textContent = hh(h); } $('#tl-temp').textContent = fmt(Math.max(...HOME_R.zones.map(z => z.temp[h])), 1) + ' °C';
-    $('#tl-mw').textContent = fmt(HOME_R.dist.jadriyah.hourly.mw[h] + HOME_R.dist.karrada.hourly.mw[h], 0) + ' MW'; $('#tl-tr').textContent = fmt((HOME_R.dist.karrada.hourly.traffic[h] + HOME_R.dist.jadriyah.hourly.traffic[h]) / 2, 2); }
-  $('#tl-p').style.width = (homeHour / 24 * 100) + '%';
-  if (page !== 'home') return;
-  tourT += dt; if (tourT > 9 && !RM) { tourT = 0; tourI = (tourI + 1) % TOUR.length; flyTo(TOUR[tourI]); }
+  if (!filmOn && ready) flyT += RM ? 0 : dt; let f = FLIGHTS[flight]; if (flyT > f.end) { flight = (flight + 1) % FLIGHTS.length; flyT = 0; f = FLIGHTS[flight]; R3.shadowDirty = true; }
+  homeHour = f.from + (f.to - f.from) * flyT / f.end;
+  const h = Math.floor(homeHour) % 24; if (h !== lastHomeH) { lastHomeH = h; recolor(HOME_R, h, 'temp');
+    $('#tl-temp').textContent = fmt(Math.max(...HOME_R.zones.map(z => z.temp[h])), 1) + ' °C'; $('#tl-mw').textContent = fmt(HOME_R.dist.jadriyah.hourly.mw[h] + HOME_R.dist.karrada.hourly.mw[h], 0) + ' MW'; }
+  const q = Math.floor((homeHour % 1) * 6) * 10; $('#tl-clock').textContent = String(h).padStart(2, '0') + ':' + String(q).padStart(2, '0');
+  const p = f.names.reduce((a, n) => flyT >= n[0] ? n : a, f.names[0]); if ($('#tl-place').textContent !== p[1]) { $('#tl-place').textContent = p[1]; $('#tl-ar').textContent = p[2]; }
+  dayLine(homeHour);
 }
+// the sweep that carries new colours, new trees and white roofs across the city, starting under the camera
+const DIR = [-.75, .66], sweep = { heat: { v: 1e6, on: false }, roof: { v: -1e6, on: false }, tree: { v: -1e6, on: false } };
+function launch(k) { const s = sweep[k], p = R3.cam.position; s.v = p.x * DIR[0] + p.z * DIR[1] - Math.max(200, p.y * 1.4); s.t = 0; s.on = true; if (RM) { s.v = 1e6; s.on = false; } }
+function runSweeps(dt) { for (const k in sweep) { const s = sweep[k]; if (!s.on) continue; s.t += dt; s.v += (500 + 5200 * Math.min(1, s.t)) * dt; if (s.t > 4) { s.on = false; s.v = 1e6; } }
+  const U = R3.U; U.uSweep.value = sweep.heat.v; U.uRoofSweep.value = sweep.roof.v; U.uGrow.value = sweep.tree.v; if (sweep.tree.on) R3.shadowDirty = true; }
+let hourNow = 14, mixNow = 0, solOn = { trees: false, roofs: 0 };
+function solutions() { // the city wears the solutions that are switched on
+  const lab = page === 'lab' || page === 'explore' || page === 'compare', tr = lab && (st.trees || st.gr > .02), rf = lab ? Math.max(st.roofs ? .6 : 0, st.rf) : 0;
+  if (tr !== solOn.trees) { solOn.trees = tr; R3.setFresh(tr); if (tr) launch('tree'); }
+  if (rf !== solOn.roofs) { const up = rf > solOn.roofs; solOn.roofs = rf; R3.U.uRoofs.value = rf; if (up) launch('roof'); }
+}
+const slow = { n: 0, t: 0, good: 0 };
 function frame(now) {
-  if (!R3) return; const { ren, S, cam, sun, hemi } = R3; const dt = Math.min(.05, (now - (frame.last || now)) / 1000); frame.last = now;
-  const k = Math.min(1, (now - t0) / dur), e = ease(k); for (const key in to) cs[key] = from[key] + (to[key] - from[key]) * e;
-  const arc = 1 + .3 * Math.sin(Math.PI * e) * (k < 1 ? 1 : 0); if (!RM && page !== 'explore') drift += dt * 1.0;
-  if (page === 'explore') keyMove(dt);
-  const p = cs.p * Math.PI / 180, a = (cs.a + drift) * Math.PI / 180, dd = cs.d * arc;
-  cam.position.set(cs.tx + dd * Math.sin(p) * Math.sin(a), cs.h + dd * Math.cos(p), -(cs.ty + dd * Math.sin(p) * Math.cos(a))); cam.lookAt(cs.tx, cs.h, -cs.ty);
-  cam.near = Math.max(4, cs.d * .05); cam.far = cs.d * 8 + 5000; cam.updateProjectionMatrix(); S.fog.near = cs.d * 1.1; S.fog.far = cs.d * 4 + 3000;
-  if (HOME_R && page === 'home') homeTick(dt);
-  const hour = page === 'lab' ? st.hour + .5 : page === 'home' ? homeHour : page === 'explore' ? exHour + .5 : 17.2, sp = sunFor(hour), night = Math.max(0, Math.min(1, (6 - sp.el) / 14));
-  const se = Math.max(sp.el, 4) * Math.PI / 180, sa = sp.az * Math.PI / 180, sd = 3000;
-  sun.position.set(cs.tx + sd * Math.cos(se) * Math.sin(sa), sd * Math.sin(se), -(cs.ty + sd * Math.cos(se) * Math.cos(sa))); sun.target.position.set(cs.tx, 0, -cs.ty);
-  const sz = Math.min(2600, cs.d * .9 + 200), sc = sun.shadow.camera; sc.left = sc.bottom = -sz; sc.right = sc.top = sz; sc.near = 10; sc.far = 8000; sc.updateProjectionMatrix();
-  const warm = Math.max(0, (25 - sp.el) / 25); sun.color.setRGB(1, .94 - .2 * warm, .86 - .4 * warm); sun.intensity = (1.5 - .5 * warm) * (1 - night);
-  hemi.intensity = .55 - .35 * night; const sky = new THREE.Color(0xd9cfc0).lerp(new THREE.Color(0x0e1322), night); S.background = sky; S.fog.color = sky;
-  R3.bmat.emissiveIntensity = night * .9; if (R3.glass) R3.glass.emissiveIntensity = night * .9;
-  const src = page === 'home' ? HOME_R : R, hr = page === 'home' ? Math.floor(homeHour) % 24 : page === 'explore' ? exHour : st.hour;
+  if (!R3) return; requestAnimationFrame(frame); if (R3.paused) { frame.last = now; return; }
+  const cam = R3.cam, raw = (now - (frame.last || now)) / 1000, dt = Math.min(.05, raw); frame.last = now;
+  const inner = ['compare', 'benchmarks', 'ai', 'data'].includes(page); if (inner && scrollY > innerHeight * .55) return; // hidden behind the page
+  const k = Math.min(1, (now - t0) / dur), e = ease(k); if (HOME_R && page === 'home') homeTick(dt);
+  if (page === 'home') homeCamera(dt); else {
+    for (const key in to) cs[key] = from[key] + (to[key] - from[key]) * e;
+    const arc = 1 + .22 * Math.sin(Math.PI * e) * (k < 1 ? 1 : 0); if (!RM && page !== 'explore') drift += dt * .8;
+    if (page === 'explore') keyMove(dt);
+    const p = cs.p * Math.PI / 180, a = (cs.a + drift) * Math.PI / 180, dd = cs.d * arc;
+    cam.position.set(cs.tx + dd * Math.sin(p) * Math.sin(a), Math.max(6, cs.h + dd * Math.cos(p)), -(cs.ty + dd * Math.sin(p) * Math.cos(a))); cam.up.set(0, 1, 0); cam.lookAt(cs.tx, cs.h, -cs.ty); cam.fov = innerWidth < innerHeight ? 48 : 34;
+  }
+  cam.near = Math.max(1, cam.position.y * .06); cam.far = 45000; cam.updateProjectionMatrix();
+  // the clock moves in steps on the page and glides in the picture
+  const hour = page === 'lab' ? st.hour : page === 'home' ? homeHour : page === 'explore' ? exHour : { compare: 18.6, benchmarks: 14, ai: 6.6, campus: 18.9, data: 16.6 }[page];
+  if (page === 'home') hourNow = hour; else { let d = hour - hourNow; if (d > 12) d -= 24; if (d < -12) d += 24; hourNow = Math.abs(d) < .01 ? hour : (hourNow + d * Math.min(1, dt * 4) + 24) % 24; }
+  R3.setHour(hourNow);
+  const src = page === 'home' ? HOME_R : R, hr = Math.floor(hourNow) % 24, lay = page === 'lab' ? st.layer : page === 'explore' ? exLayer : 'none';
+  const want = page === 'home' ? homeHeat() : lay === 'none' ? 0 : 1; mixNow += (want - mixNow) * Math.min(1, dt * 3); R3.U.uMix.value = mixNow;
+  solutions(); runSweeps(dt);
   const traf = src ? (st.view === 'jadriyah' && page === 'lab' ? src.dist.jadriyah : src.dist.karrada).hourly.traffic[hr] : .3;
-  moveCars(dt, ['lab', 'home', 'explore'].includes(page) ? traf / .9 : .35, Math.max(.25, 1.25 - traf * .8));
-  ren.render(S, cam);
-  fc++; ft += dt; if (ft > 3 && !lowQ) { if (fc / ft < 24) { lowQ = true; ren.setPixelRatio(1); ren.setSize(innerWidth, innerHeight, false); sun.castShadow = false; } fc = 0; ft = 0; }
-  const V = new THREE.Vector3();
-  for (const pn of PINS) { V.set(pn.p[0], pn.p[2], -pn.p[1]).project(cam); const on = pn.on.includes(camKey) && k > .85 && V.z < 1; pn.el.classList.toggle('on', on); pn.el.style.left = ((V.x + 1) / 2 * innerWidth) + 'px'; pn.el.style.top = ((1 - V.y) / 2 * innerHeight) + 'px'; }
-  requestAnimationFrame(frame);
+  R3.drive(dt, traf / .9, Math.max(.25, 1.25 - traf * .8)); R3.render(dt);
+  // three slow seconds in a row and the picture steps down one level
+  if (raw < .5 && !document.hidden && ready) { slow.n++; slow.t += raw; if (slow.t > 2.5) { const fps = slow.n / slow.t; window.__fps = fps; if (fps < 27) setQuality(qual + (fps < 12 ? 2 : 1)); slow.n = slow.t = 0; } }
+  for (const pn of PINS) { V.x = pn.p[0]; V.y = pn.p[2]; V.z = -pn.p[1]; const q = R3.project(V), on = page !== 'home' && pn.on.includes(camKey) && k > .85 && q.z < 1; pn.el.classList.toggle('on', on); pn.el.style.left = ((q.x + 1) / 2 * innerWidth) + 'px'; pn.el.style.top = ((1 - q.y) / 2 * innerHeight) + 'px'; }
 }
-let fc = 0, ft = 0, lowQ = false;
+const V = { x: 0, y: 0, z: 0 }; let ready = false;
+// ?check opens the picture to the test script: jump to any flight, hour or view without waiting for it
+if (location.search.includes('check')) window.twin = { get city() { return R3; }, get ready() { return ready; }, get quality() { return qual; }, fly(i, t) { filmOn = false; flight = i; flyT = t; }, settle(h) { if (h != null) hourNow = h; Object.assign(cs, to); from = { ...to }; t0 = 0; for (const k in sweep) { sweep[k].v = 1e6; sweep[k].on = false; } mixNow = 1; ready = false; }, setQuality };
 
+// ---------------------------------------------------------------- home: the film's own flights, flown live
+// each key: seconds, place x y z, look at x y z, lens in mm, as in the film
+const FLIGHTS = [
+  { from: 13.4, to: 19.6, names: [[0, 'The Tigris', 'دجلة'], [22, 'Jadriyah', 'الجادرية'], [44, 'University of Baghdad', 'جامعة بغداد']], keys: [[0, 860, 960, 58, 250, 800, 14, 24], [7, 330, 795, 40, -380, 750, 16, 23], [13, -120, 770, 58, -900, 560, 14, 23], [20, -760, 690, 62, -1500, 240, 8, 24], [27, -1430, 500, 52, -2150, -120, 8, 24], [34, -1880, 205, 56, -2480, -640, 6, 24], [41, -2260, -150, 74, -2520, -1250, 6, 25], [48, -2560, -760, 104, -2420, -1640, 26, 27], [54, -2700, -1230, 96, -2391, -1706, 46, 31]] },
+  { from: 18.2, to: 23.2, heat: [18.4, 21], names: [[0, 'Karrada', 'الكرادة']], keys: [[0, 2150, 2050, 110, 1640, 1240, 4, 24], [8, 1880, 1520, 78, 1420, 900, 4, 24], [16, 1560, 1030, 62, 960, 640, 6, 24], [24, 1190, 740, 66, 560, 520, 4, 24], [32, 700, 560, 74, -60, 640, 8, 24], [38, 330, 560, 80, -290, 780, 14, 26]] },
+  { from: 4.6, to: 13.0, heat: [10.5, 13], names: [[0, 'The Tigris', 'دجلة'], [14, 'Karrada', 'الكرادة']], keys: [[0, -1250, 1750, 260, -330, 780, 10, 26], [9, -640, 1420, 170, 200, 760, 8, 25], [18, 60, 1120, 130, 1050, 900, 4, 24], [27, 760, 1080, 150, 1700, 1300, 4, 24], [35, 1300, 1450, 230, 1900, 2050, 4, 25]] },
+];
+let flight = 0, flyT = 0, homeHour = 13.4;
+FLIGHTS.forEach(f => { f.end = f.keys[f.keys.length - 1][0]; f.s = spline(f.keys); });
+function spline(K) { // natural cubic through the keys
+  const n = K.length, t = K.map(k => k[0]), m = K[0].length - 1, M2 = [];
+  for (let c = 0; c < m; c++) { const y = K.map(k => k[c + 1]), a = [0], z = [0], d2 = new Array(n).fill(0); for (let i = 1; i < n - 1; i++) { const h0 = t[i] - t[i - 1], h1 = t[i + 1] - t[i], l = 2 * (h0 + h1) - h0 * a[i - 1]; a[i] = h1 / l; z[i] = (6 * ((y[i + 1] - y[i]) / h1 - (y[i] - y[i - 1]) / h0) - h0 * z[i - 1]) / l; } for (let i = n - 2; i > 0; i--) d2[i] = z[i] - a[i] * d2[i + 1]; M2.push([y, d2]); }
+  return x => { let i = 0; while (i < n - 2 && x > t[i + 1]) i++; const h = t[i + 1] - t[i], A = (t[i + 1] - x) / h, B = 1 - A; return M2.map(([y, d]) => A * y[i] + B * y[i + 1] + ((A ** 3 - A) * d[i] + (B ** 3 - B) * d[i + 1]) * h * h / 6); };
+}
+function homeHeat() { const h = FLIGHTS[flight].heat; return h && homeHour > h[0] && homeHour < h[1] ? .92 : 0; }
+let heatWas = 0;
+function homeCamera(dt) {
+  const f = FLIGHTS[flight], w = homeHeat(); if (w && !heatWas) launch('heat'); heatWas = w;
+  const v = f.s(Math.min(flyT, f.end)), cam = R3.cam; cam.position.set(v[0], v[2], -v[1]); cam.up.set(0, 1, 0); cam.lookAt(v[3], v[5], -v[4]); const asp = innerWidth / innerHeight; cam.fov = asp < 1 ? 58 : 2 * Math.atan(18 / v[6] / Math.max(1.9, asp)) * 180 / Math.PI;
+  document.body.classList.toggle('dip', flyT < .9 || flyT > f.end - 1.1);
+}
 // ---------------------------------------------------------------- explore: free camera + building info
 let SCENE = null, exHour = 15, exLayer = 'temp', selB = -1; const keys = new Set();
 function camInstant() { cs.a += drift; drift = 0; from = { ...cs }; to = { ...cs }; t0 = 0; dur = 1; }
@@ -303,19 +243,13 @@ function setupExplore() {
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
   $$('#exgo button').forEach(b => b.onclick = () => flyTo(b.dataset.g));
-  $$('#exlayers button').forEach(b => b.onclick = () => { exLayer = b.dataset.l; $$('#exlayers button').forEach(x => x.classList.toggle('on', x === b)); recolor(R, exHour, exLayer); if (selB >= 0) highlight(selB); });
-  $('#ex-hr').oninput = () => { exHour = +$('#ex-hr').value; $('#ex-hro').textContent = hh(exHour); recolor(R, exHour, exLayer); if (selB >= 0) { highlight(selB); info(selB); } };
+  $$('#exlayers button').forEach(b => b.onclick = () => { exLayer = b.dataset.l; $$('#exlayers button').forEach(x => x.classList.toggle('on', x === b)); recolor(R, exHour, exLayer); launch('heat'); });
+  $('#ex-hr').oninput = () => { exHour = +$('#ex-hr').value; $('#ex-hro').textContent = hh(exHour); recolor(R, exHour, exLayer); if (selB >= 0) info(selB); };
 }
-const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function pick(x, y) {
-  if (!R3) return; mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, R3.cam);
-  const hits = ray.intersectObjects(R3.chunks.map(c => c.me), false); if (!hits.length) { $('#exinfo').hidden = true; selB = -1; recolor(R, exHour, exLayer); return; }
-  const h = hits[0], ch = R3.chunks.find(c => c.me === h.object), v = h.faceIndex * 3; let lo = 0, hi = ch.all.length - 1;
-  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ch.all[m][1] <= v) lo = m; else hi = m - 1; }
-  selB = ch.all[lo][0]; recolor(R, exHour, exLayer); highlight(selB); info(selB);
+  if (!R3) return; selB = R3.pick(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); R3.select(selB);
+  if (selB < 0) { $('#exinfo').hidden = true; return; } info(selB);
 }
-function highlight(gi) { for (const ch of R3.chunks) { const s = ch.all.find(a => a[0] === gi); if (!s) continue; const a = ch.ge.attributes.color.array;
-  for (let v = s[1]; v < s[1] + s[2]; v++) { a[v * 3] = 1; a[v * 3 + 1] = .86; a[v * 3 + 2] = .2; } ch.ge.attributes.color.needsUpdate = true; } }
 function polyArea(b) { let A = 0; const n = (b.length - 3) / 2; for (let i = 0; i < n; i++) { const x1 = b[3 + i * 2], y1 = b[4 + i * 2], x2 = b[3 + ((i + 1) % n) * 2], y2 = b[4 + ((i + 1) % n) * 2]; A += x1 * y2 - x2 * y1; } return Math.abs(A) / 2; }
 function info(gi) {
   const b = SCENE.b[gi], zi = SCENE.bz[gi], cat = b[2], area = polyArea(b), h = b[0] - b[1], floors = Math.max(1, Math.round(h / 3.2)), nm = SCENE.bn && SCENE.bn[gi];
@@ -328,12 +262,12 @@ function info(gi) {
       ['This building now', `${fmt(z.kwh[exHour] * fa / z.z.fa, 0)} kW`], ['Surface (Landsat)', z.z.lst == null ? '–' : `${fmt(z.z.lst, 1)} °C`], ['Vegetation (NDVI)', z.z.ndvi == null ? '–' : fmt(z.z.ndvi, 3)], ['Residents in its block', fmt(z.z.pop, 0)]]); }
   else if (cat !== 4) rows.push(['Simulation', 'not in the two simulated districts']);
   const title = nm && nm[0] ? esc(nm[0]) : DN[cat], ar = nm && nm[1] ? `<div class="ar">${esc(nm[1])}</div>` : '';
-  $('#exinfo').innerHTML = `<button class="x" aria-label="Close">×</button><h4>${title}</h4>${ar}<div style="font-size:13px;color:#bdb8ad;margin-top:4px">${DN[cat]} · ${hh(exHour)} · ${esc(scenById(st.scen).name)}</div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
-  $('#exinfo').hidden = false; $('#exinfo .x').onclick = () => { $('#exinfo').hidden = true; selB = -1; recolor(R, exHour, exLayer); };
+  $('#exinfo').innerHTML = `<button class="x" aria-label="Close">×</button><h4>${title}</h4>${ar}<div style="font-size:13px;color:#968c7c;margin-top:4px">${DN[cat]} · ${hh(exHour)} · ${esc(scenById(st.scen).name)}</div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  $('#exinfo').hidden = false; $('#exinfo .x').onclick = () => { $('#exinfo').hidden = true; selB = -1; R3.select(-1); };
 }
 function goZone(zid) { if (!SCENE) return; const zi = M.zones.findIndex(z => z.id === zid); if (zi < 0) return; const q = SCENE.zq[zi];
   CAMS.zone = { t: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], d: 520, p: 62, a: cs.a + drift + 30 }; flyTo('zone');
-  const gi = SCENE.bz.findIndex(x => x === zi); if (gi >= 0) setTimeout(() => { selB = gi; recolor(R, exHour, exLayer); highlight(gi); info(gi); }, 900); }
+  const gi = SCENE.bz.findIndex(x => x === zi); if (gi >= 0) setTimeout(() => { selB = gi; R3.select(gi); info(gi); }, 900); }
 
 // ---------------------------------------------------------------- AI forecast
 let AI = null, aiCharts = {};
@@ -357,7 +291,7 @@ async function initAI() {
   $('#ai-day').innerHTML = tds.map(d => `<option value="${d}" ${d === def ? 'selected' : ''}>${dayName(d)} 2025</option>`).join('');
   const show = () => { const d = +$('#ai-day').value, p = aiPredict(AI.T[d - 1], AI.T[d - 2], AI.T[d - 3], AI.RH[d - 1], AI.WS[d - 1], AI.SR[d - 1], d), real = AI.T[d], per = AI.T[d - 1];
     const ma = real.reduce((s, v, h) => s + Math.abs(v - p[h]), 0) / 24, mp = real.reduce((s, v, h) => s + Math.abs(v - per[h]), 0) / 24;
-    const data = { labels: H, datasets: [{ label: 'Real (measured)', data: real, borderColor: '#f4f1ea', borderWidth: 3 }, { label: 'AI forecast', data: p, borderColor: '#ff5a4e', borderWidth: 3 }, { label: 'Same as yesterday', data: per, borderColor: '#8a8d93', borderDash: [5, 4], borderWidth: 2 }] };
+    const data = { labels: H, datasets: [{ label: 'Real (measured)', data: real, borderColor: '#f4f1ea', borderWidth: 3 }, { label: 'AI forecast', data: p, borderColor: '#d9652f', borderWidth: 3 }, { label: 'Same as yesterday', data: per, borderColor: '#8a8d93', borderDash: [5, 4], borderWidth: 2 }] };
     if (aiCharts.t) { aiCharts.t.data = data; aiCharts.t.update(); } else aiCharts.t = new Chart($('#c-ai-test'), { type: 'line', data, options: opt });
     $('#ai-test-p').innerHTML = `On ${dayName(d)} the AI was off by <b>${fmt(ma, 2)} °C</b> per hour on average; "same as yesterday" was off by <b>${fmt(mp, 2)} °C</b>.`;
     $('#ai-test-run').onclick = () => useForecast(p, `AI forecast for ${dayName(d)} 2025`); };
@@ -369,7 +303,7 @@ async function initAI() {
     const T = [0, 1, 2, 3, 4].map(i => day('temperature_2m', i)), tm = new Date(hv.time[96]), doy = Math.floor((tm - new Date(tm.getFullYear(), 0, 1)) / 864e5);
     const p = aiPredict(T[3], T[2], T[1], day('relative_humidity_2m', 3), day('wind_speed_10m', 3), day('shortwave_radiation', 3), doy);
     const label = tm.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-    aiCharts.l = new Chart($('#c-ai-live'), { type: 'line', data: { labels: H, datasets: [{ label: 'AI forecast', data: p, borderColor: '#ff5a4e', borderWidth: 3 }, { label: 'Open-Meteo forecast', data: T[4], borderColor: '#2f9a74', borderWidth: 2, borderDash: [5, 4] }, { label: 'Today', data: T[3], borderColor: '#8a8d93', borderWidth: 1.5 }] }, options: opt });
+    aiCharts.l = new Chart($('#c-ai-live'), { type: 'line', data: { labels: H, datasets: [{ label: 'AI forecast', data: p, borderColor: '#d9652f', borderWidth: 3 }, { label: 'Open-Meteo forecast', data: T[4], borderColor: '#7fa79b', borderWidth: 2, borderDash: [5, 4] }, { label: 'Today', data: T[3], borderColor: '#8a8d93', borderWidth: 1.5 }] }, options: opt });
     $('#ai-live-chip').textContent = 'Live'; $('#ai-live-num').innerHTML = `${fmt(Math.max(...p), 1)} °C <small>AI's hottest hour, ${label}</small>`;
     $('#ai-live-p').innerHTML = `The AI read the last three days of real Baghdad weather and predicts tomorrow. Open-Meteo's professional forecast is shown for comparison: they differ by ${fmt(p.reduce((s, v, h) => s + Math.abs(v - T[4][h]), 0) / 24, 1)} °C per hour on average.`;
     $('#ai-live-run').disabled = false; $('#ai-live-run').onclick = () => useForecast(p, `AI forecast for ${label}`);
@@ -391,7 +325,7 @@ function buildScenUI() {
   $('#sv-btn').onclick = saveCurrent; $('#sv-name').onkeydown = e => { if (e.key === 'Enter') saveCurrent(); };
   $$('#my-metric button').forEach(b => b.onclick = () => { myMetric = b.dataset.m; $$('#my-metric button').forEach(x => x.classList.toggle('on', x === b)); renderMine(); });
   $('#reset').onclick = () => { Object.assign(st, { trees: false, roofs: false, tr: 1, ht: 0, gr: 0, rf: 0 }); [['#r-tr', 1, '#o-tr', '×1.00'], ['#r-ht', 0, '#o-ht', '+0.0 °C'], ['#r-gr', 0, '#o-gr', '+0.00'], ['#r-rf', 0, '#o-rf', '0%']].forEach(([i, v, o, t]) => { $(i).value = v; $(o).textContent = t; }); update(); };
-  $$('#layers button').forEach(b => b.onclick = () => { st.layer = b.dataset.l; $$('#layers button').forEach(x => x.classList.toggle('on', x === b)); recolor(); });
+  $$('#layers button').forEach(b => b.onclick = () => { st.layer = b.dataset.l; $$('#layers button').forEach(x => x.classList.toggle('on', x === b)); recolor(); launch('heat'); });
   $$('#views button').forEach(b => b.onclick = () => { st.view = b.dataset.v; $$('#views button').forEach(x => x.classList.toggle('on', x === b)); flyTo(st.view === 'campus' ? 'campusv' : st.view); renderResults(); renderCharts(); });
 }
 function hourChanged() { $('#hro').textContent = hh(st.hour); $('#ck-h').textContent = hh(st.hour); recolor(); renderHourLine(); }
@@ -402,7 +336,7 @@ function update() {
   $$('#scen .sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === st.scen));
   $$('.sol').forEach(b => b.setAttribute('aria-pressed', st[b.dataset.sol]));
   $('#ck-s').textContent = WNAME[s.w];
-  recolor(); renderResults(); renderCharts(); markLeague();
+  recolor(); if (R3 && ready) launch('heat'); renderResults(); renderCharts(); markLeague();
 }
 function delta(v, b, d, u, pp) { const df = v - b, pct = b ? df / b * 100 : 0; if (Math.abs(df) < Math.max(Math.pow(10, -d) / 2, .05) && (pp || Math.abs(pct) < .5)) return ['flat', 'same as a normal day'];
   if (pp) return [df > 0 ? 'up' : 'down', `${df > 0 ? '+' : '−'}${fmt(Math.abs(df), d)} points`];
@@ -447,8 +381,8 @@ function renderResults() {
   $('#kpis').dataset.sig = sig;
   // district bars
   const J = R.dist.jadriyah, K = R.dist.karrada;
-  const row = (l, a, bb, d, u, col) => { const mx = Math.max(a, bb) || 1; return `<div class="drow"><span>${l}</span><div><div class="bar"><i style="width:${a / mx * 100}%;background:#ff5a4e"></i></div><div class="bar" style="margin-top:2px"><i style="width:${bb / mx * 100}%;background:#2fbf8f"></i></div></div><span class="val">${fmt(a, d)}<br>${fmt(bb, d)}</span></div>`; };
-  $('#dd').innerHTML = `<h4>Karrada <span style="color:#ff5a4e">■</span> vs Jadriyah <span style="color:#2fbf8f">■</span></h4>` +
+  const row = (l, a, bb, d, u, col) => { const mx = Math.max(a, bb) || 1; return `<div class="drow"><span>${l}</span><div><div class="bar"><i style="width:${a / mx * 100}%;background:#d9652f"></i></div><div class="bar" style="margin-top:2px"><i style="width:${bb / mx * 100}%;background:#7fa79b"></i></div></div><span class="val">${fmt(a, d)}<br>${fmt(bb, d)}</span></div>`; };
+  $('#dd').innerHTML = `<h4>Karrada <span style="color:#d9652f">■</span> vs Jadriyah <span style="color:#7fa79b">■</span></h4>` +
     row('Hottest °C', K.peak_temp, J.peak_temp, 1) + row('Heat h/day', K.heat_hours, J.heat_hours, 1) + row('Peak MW', K.peak_mw, J.peak_mw, 0) + row('NO₂', K.mean_no2, J.mean_no2, 1);
   renderHelp(s, c);
 }
@@ -461,7 +395,7 @@ function renderHelp(s, c) { // what would help: the two solutions tested live on
 }
 
 // ---------------------------------------------------------------- saved scenarios
-const PALETTE = ['#ff5a4e', '#0f5c45', '#f28c28', '#2f6db5', '#7a0c2e', '#8a8d93'];
+const PALETTE = ['#d9652f', '#3d6a60', '#f28c28', '#2f6db5', '#7a0c2e', '#8a8d93'];
 let SAVED = [], SEL = new Set(), myMetric = 'temp';
 const DEFAULT_SAVED = [{ name: 'Normal summer day', scen: 'normal' }, { name: 'Heatwave', scen: 'heatwave' }, { name: 'Heatwave + trees + cool roofs', scen: 'heatwave', trees: true, roofs: true }, { name: 'Car-free day', scen: 'carfree' }];
 const stateOf = o => ({ scen: o.scen, trees: !!o.trees, roofs: !!o.roofs, tr: o.tr ?? 1, ht: o.ht ?? 0, gr: o.gr ?? 0, rf: o.rf ?? 0 });
@@ -496,14 +430,14 @@ const charts = {};
 function lineChart(id, unit) {
   return new Chart($(id), { type: 'line', data: { labels: H, datasets: [] }, options: { animation: { duration: RM ? 0 : 500 }, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
     plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y, unit === 'MW' ? 0 : unit === 'idx' ? 2 : 1)}` } }, hourLine: {} },
-    elements: { point: { radius: 0 } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { grid: { color: '#eee5d3' } } } }, plugins: [hourLinePlugin] });
+    elements: { point: { radius: 0 } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { grid: { color: '#dccfb9' } } } }, plugins: [hourLinePlugin] });
 }
-const hourLinePlugin = { id: 'hourLine', afterDatasetsDraw(ch) { const x = ch.scales.x.getPixelForValue(st.hour), { top, bottom } = ch.chartArea, g = ch.ctx; g.save(); g.strokeStyle = '#ff5a4e'; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom); g.stroke(); g.restore(); } };
+const hourLinePlugin = { id: 'hourLine', afterDatasetsDraw(ch) { const x = ch.scales.x.getPixelForValue(st.hour), { top, bottom } = ch.chartArea, g = ch.ctx; g.save(); g.strokeStyle = '#d9652f'; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom); g.stroke(); g.restore(); } };
 function renderHourLine() { for (const k of ['temp', 'traffic', 'mw', 'no2']) charts[k] && charts[k].draw(); }
 function renderCharts() {
   if (!charts.temp) { charts.temp = lineChart('#c-temp', '°C'); charts.traffic = lineChart('#c-traffic', 'idx'); charts.mw = lineChart('#c-mw', 'MW'); charts.no2 = lineChart('#c-no2', 'µg'); }
   const ds = st.view === 'karrada' || st.view === 'jadriyah' ? [st.view] : ['karrada', 'jadriyah'];
-  const COL = { karrada: '#ff5a4e', jadriyah: '#0f5c45' }, N = { karrada: 'Karrada', jadriyah: 'Jadriyah' };
+  const COL = { karrada: '#d9652f', jadriyah: '#3d6a60' }, N = { karrada: 'Karrada', jadriyah: 'Jadriyah' };
   for (const k of ['temp', 'traffic', 'mw', 'no2']) {
     charts[k].data.datasets = ds.flatMap(d => [
       { label: N[d], data: R.dist[d].hourly[k], borderColor: COL[d], backgroundColor: COL[d], borderWidth: 3, tension: .3 },
@@ -512,8 +446,8 @@ function renderCharts() {
   $('#cmp-sub').textContent = `${scenById(st.scen).name}${st.trees || st.roofs ? ' with solutions' : ''} (solid) against a normal summer day (dashed), hour by hour. The orange line is the hour you picked.`;
   // district comparison, Karrada = 100%
   const K = R.dist.karrada, J = R.dist.jadriyah, items = [['Heat hours', 'heat_hours'], ['Traffic', 'mean_traffic'], ['Peak power', 'peak_mw'], ['Electricity/day', 'mwh_day'], ['NO₂', 'mean_no2'], ['Residents', 'pop']];
-  const data = { labels: items.map(i => i[0]), datasets: [{ label: 'Karrada', data: items.map(() => 100), backgroundColor: '#ff5a4e' }, { label: 'Jadriyah', data: items.map(i => J[i[1]] / K[i[1]] * 100), backgroundColor: '#0f5c45' }] };
-  if (!charts.dist) charts.dist = new Chart($('#c-dist'), { type: 'bar', data, options: { indexAxis: 'y', maintainAspectRatio: false, animation: { duration: RM ? 0 : 500 }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.x, 0)}% of Karrada` } } }, scales: { x: { grid: { color: '#eee5d3' }, ticks: { callback: v => v + '%' } }, y: { grid: { display: false } } } } });
+  const data = { labels: items.map(i => i[0]), datasets: [{ label: 'Karrada', data: items.map(() => 100), backgroundColor: '#d9652f' }, { label: 'Jadriyah', data: items.map(i => J[i[1]] / K[i[1]] * 100), backgroundColor: '#3d6a60' }] };
+  if (!charts.dist) charts.dist = new Chart($('#c-dist'), { type: 'bar', data, options: { indexAxis: 'y', maintainAspectRatio: false, animation: { duration: RM ? 0 : 500 }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.x, 0)}% of Karrada` } } }, scales: { x: { grid: { color: '#dccfb9' }, ticks: { callback: v => v + '%' } }, y: { grid: { display: false } } } } });
   else { charts.dist.data = data; charts.dist.update(); }
   const zs = d => R.zones.filter(z => z.d === d).map(z => z.z), avg = (a, k) => a.reduce((s, z) => s + (z[k] ?? 0), 0) / a.length;
   const zk = zs('karrada'), zj = zs('jadriyah');
@@ -565,14 +499,14 @@ function buildBench(rawPeak, runMs) {
   ];
   $('#benchcards').innerHTML = cards.map(c => `<div class="bc ${c.cls}"><div class="top"><h4>${c.t}</h4><span class="chip">${c.chip}</span></div><div class="num">${c.num}<small>${c.small}</small></div>${['b1', 'b2', 'b3', 'b4'].includes(c.id) ? `<div class="ch"><canvas id="${c.id}"></canvas></div>` : ''}<p>${c.p}</p></div>`).join('');
   const dk = { color: '#b9b3a3' }, grid = { color: 'rgba(255,255,255,.07)' }, small = { animation: false, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#d6cfbf', boxWidth: 10 } } }, elements: { point: { radius: 0 } }, scales: { x: { ticks: dk, grid: { display: false } }, y: { ticks: dk, grid } } };
-  new Chart($('#b1'), { type: 'line', data: { labels: H, datasets: [{ label: 'Measured July 2025', data: B.diurnal.measured, borderColor: '#ff5a4e', borderWidth: 3 }, { label: 'Model typical July', data: B.diurnal.typical, borderColor: '#9fd3c7', borderDash: [5, 4], borderWidth: 2 }] }, options: small });
-  new Chart($('#b2'), { type: 'scatter', data: { datasets: [{ label: 'Karrada zones', data: B.zone_pts.filter(p => p[2] === 'k').map(p => ({ x: p[1], y: p[0] })), backgroundColor: '#ff5a4e', pointRadius: 3.5 }, { label: 'Jadriyah zones', data: B.zone_pts.filter(p => p[2] === 'j').map(p => ({ x: p[1], y: p[0] })), backgroundColor: '#2fbf8f', pointRadius: 3.5 }] },
+  new Chart($('#b1'), { type: 'line', data: { labels: H, datasets: [{ label: 'Measured July 2025', data: B.diurnal.measured, borderColor: '#d9652f', borderWidth: 3 }, { label: 'Model typical July', data: B.diurnal.typical, borderColor: '#9cc2b6', borderDash: [5, 4], borderWidth: 2 }] }, options: small });
+  new Chart($('#b2'), { type: 'scatter', data: { datasets: [{ label: 'Karrada zones', data: B.zone_pts.filter(p => p[2] === 'k').map(p => ({ x: p[1], y: p[0] })), backgroundColor: '#d9652f', pointRadius: 3.5 }, { label: 'Jadriyah zones', data: B.zone_pts.filter(p => p[2] === 'j').map(p => ({ x: p[1], y: p[0] })), backgroundColor: '#7fa79b', pointRadius: 3.5 }] },
     options: { ...small, elements: { point: { radius: 3.5 } }, scales: { x: { ticks: dk, grid, title: { display: true, text: 'Satellite surface °C', color: '#b9b3a3' } }, y: { ticks: dk, grid, title: { display: true, text: 'Model air °C', color: '#b9b3a3' } } } } });
-  new Chart($('#b3'), { type: 'line', data: { labels: H, datasets: [{ label: 'CAMS (real model) July', data: B.no2_cams, borderColor: '#ff5a4e', borderWidth: 3 }, { label: 'Twin July', data: B.no2_sim, borderColor: '#9fd3c7', borderDash: [5, 4], borderWidth: 2 }] }, options: small });
-  new Chart($('#b4'), { type: 'bar', data: { labels: ['Model, raw', 'Iraq 2025 real', 'Model, calibrated'], datasets: [{ data: [perPerson, IRAQ_PEAK_KW_PER_PERSON, IRAQ_PEAK_KW_PER_PERSON], backgroundColor: ['#e5654b', '#2fbf71', '#1f9a74'] }] }, options: { ...small, plugins: { legend: { display: false } }, scales: { x: { ticks: dk, grid: { display: false } }, y: { ticks: dk, grid, title: { display: true, text: 'kW per resident at peak', color: '#b9b3a3' } } } } });
+  new Chart($('#b3'), { type: 'line', data: { labels: H, datasets: [{ label: 'CAMS (real model) July', data: B.no2_cams, borderColor: '#d9652f', borderWidth: 3 }, { label: 'Twin July', data: B.no2_sim, borderColor: '#9cc2b6', borderDash: [5, 4], borderWidth: 2 }] }, options: small });
+  new Chart($('#b4'), { type: 'bar', data: { labels: ['Model, raw', 'Iraq 2025 real', 'Model, calibrated'], datasets: [{ data: [perPerson, IRAQ_PEAK_KW_PER_PERSON, IRAQ_PEAK_KW_PER_PERSON], backgroundColor: ['#c9572a', '#7fa79b', '#5d8f82'] }] }, options: { ...small, plugins: { legend: { display: false } }, scales: { x: { ticks: dk, grid: { display: false } }, y: { ticks: dk, grid, title: { display: true, text: 'kW per resident at peak', color: '#b9b3a3' } } } } });
   const C = M.climate, opt = { ...small, scales: { x: { ticks: dk, grid: { display: false } }, y: { ticks: dk, grid } } };
-  new Chart($('#c-clim'), { type: 'line', data: { labels: C.month, datasets: [{ label: 'Hottest hour', data: C.max, borderColor: '#ff5a4e', borderWidth: 3 }, { label: 'Average', data: C.mean, borderColor: '#f3e2b3', borderWidth: 2 }, { label: 'Coldest hour', data: C.min, borderColor: '#2c7fb8', borderWidth: 2 }] }, options: opt });
-  new Chart($('#c-air'), { type: 'bar', data: { labels: C.month, datasets: [{ label: 'NO₂', data: C.no2, backgroundColor: '#ff5a4e' }, { label: 'PM2.5', data: C.pm25, backgroundColor: '#1f9a74' }, { label: 'PM10 (dust)', data: C.pm10, backgroundColor: '#e8b43a' }] }, options: opt });
+  new Chart($('#c-clim'), { type: 'line', data: { labels: C.month, datasets: [{ label: 'Hottest hour', data: C.max, borderColor: '#d9652f', borderWidth: 3 }, { label: 'Average', data: C.mean, borderColor: '#f3e2b3', borderWidth: 2 }, { label: 'Coldest hour', data: C.min, borderColor: '#6d93a8', borderWidth: 2 }] }, options: opt });
+  new Chart($('#c-air'), { type: 'bar', data: { labels: C.month, datasets: [{ label: 'NO₂', data: C.no2, backgroundColor: '#d9652f' }, { label: 'PM2.5', data: C.pm25, backgroundColor: '#5d8f82' }, { label: 'PM10 (dust)', data: C.pm10, backgroundColor: '#e8b43a' }] }, options: opt });
 }
 function buildAssumptions() {
   const A = M.assumptions, rows = [['Commercial share of floor area', 'commercial_share'], ['Base traffic (0–1)', 'traffic_base'], ['Electricity, kWh per m² per day', 'kwh_per_m2_day'], ['Air warming from traffic, °C', 'traffic_heat_c'], ['Background NO₂, µg/m³', 'no2_base_ugm3'], ['Extra NO₂ at full traffic', 'no2_per_traffic']];
@@ -582,6 +516,9 @@ function buildAssumptions() {
 
 // ---------------------------------------------------------------- scroll → camera
 const PAGES = ['home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];
+let from0 = 'home';
+// leaving the home flight: read the orbit rig's numbers off the camera, so the next page starts from where we are
+function camFrom(p) { const dir = new (R3.cam.position.constructor)(); R3.cam.getWorldDirection(dir); const t = Math.min(1500, p.y / Math.max(.05, -dir.y)), tx = p.x + dir.x * t, ty = -(p.z + dir.z * t), dx = p.x - tx, dy = -p.z - ty, h = Math.hypot(dx, dy), D = Math.hypot(h, p.y); return { tx, ty, d: D, p: Math.atan2(h, p.y) * 180 / Math.PI, a: Math.atan2(dx, dy) * 180 / Math.PI, h: 0 }; }
 function route() {
   const p = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   page = p; document.body.dataset.page = p;
@@ -589,8 +526,8 @@ function route() {
   $$('#links a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + p));
   { const on = $('#links a.on'), L = $('#links'); if (on && L.scrollWidth > L.clientWidth) L.scrollTo({ left: on.offsetLeft - (L.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); }
   window.scrollTo(0, 0);
-  const cam = { home: 'hero', lab: st.view === 'campus' ? 'campusv' : st.view, explore: 'both', compare: 'compare', benchmarks: 'bench', ai: 'bench', campus: 'campus', data: 'data' }[p];
-  tourI = 0; tourT = 0; flyTo(cam); $('#exinfo').hidden = true; selB = -1;
+  const cam = { home: 'both', lab: st.view === 'campus' ? 'campusv' : st.view, explore: 'both', compare: 'compare', benchmarks: 'bench', ai: 'bench', campus: 'campus', data: 'data' }[p];
+  if (p !== 'home') { document.body.classList.remove('dip'); if (R3 && from0 === 'home') { const c = R3.cam.position; Object.assign(cs, camFrom(c)); } flyTo(cam); } from0 = p; $('#exinfo').hidden = true; selB = -1; if (R3) R3.select(-1);
   if (p === 'lab') recolor(); if (p === 'explore') { $('#ex-s').textContent = scenById(st.scen).name + (st.trees || st.roofs ? ' + solutions' : ''); recolor(R, exHour, exLayer); }
   if (p === 'compare') renderMine(); if (p === 'ai') initAI(); if (p === 'home') { lastHomeH = -1; counters(); }
   if (window.Chart) requestAnimationFrame(() => Object.values(Chart.instances).forEach(c => c.resize()));
@@ -611,23 +548,17 @@ function watchSections() { addEventListener('hashchange', route); route(); }
     const t = performance.now(); for (let i = 0; i < 20; i++) TwinModel.run(M, M.weather.july.temp, { calib: CAL }); const runMs = (performance.now() - t) / 20;
     $('#hs-ms').textContent = fmt(runMs, 1) + ' ms'; RUN_MS = runMs; RAW_PP = rawPeak / (BASE.dist.jadriyah.pop + BASE.dist.karrada.pop);
     loadSaved(); buildScenUI(); update(); buildLeague(); buildSolutions(); buildBench(rawPeak, runMs); buildAssumptions();
-    R3 = window.THREE ? initGL() : null;
+    R3 = initGL();
     if (!R3) { $('#loader').classList.add('done'); watchSections(); return; }
     PINS.forEach(p => { const d = document.createElement('div'); d.className = 'pin'; const b = document.createElement('b'); b.textContent = p.en; const i = document.createElement('i'); i.textContent = p.ar; b.appendChild(i); d.appendChild(b); d.appendChild(document.createElement('s')); $('#pins').appendChild(d); p.el = d; });
-    setupExplore(); flyTo('hero'); requestAnimationFrame(frame);
-    const D = await load('scene.json', [10, 85], 'City model'); SCENE = D;
-    lstat.textContent = 'Building 3D city…';
-    fetch('ground.png').then(r => r.blob()).then(b => new THREE.TextureLoader().load(URL.createObjectURL(b), t => { t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; const gb = D.gb;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(gb[1] - gb[0], gb[3] - gb[2]), new THREE.MeshLambertMaterial({ map: t })); m.rotation.x = -Math.PI / 2; m.position.set((gb[0] + gb[1]) / 2, 0, -(gb[2] + gb[3]) / 2); m.receiveShadow = true; R3.S.add(m); })).catch(() => {});
-    flat(D.w, .3, new THREE.MeshLambertMaterial({ color: 0x1f5f73 })); flat(D.g, .2, new THREE.MeshLambertMaterial({ color: 0x9fb071 }), true);
-    flat(D.pi || [], .35, new THREE.MeshLambertMaterial({ color: 0x5f7d44 }), true); flat(D.pk || [], .33, new THREE.MeshLambertMaterial({ color: 0x8b877d }), true);
-    const cls = [[], [], []]; for (const r of D.r) cls[r[0]].push(r.slice(1));
-    ribbons(cls[0], 7, .45, new THREE.MeshLambertMaterial({ color: 0xfbf7ee })); ribbons(cls[1], 16, .55, new THREE.MeshLambertMaterial({ color: 0x1d2438 })); ribbons(cls[2], 2.5, .5, new THREE.MeshLambertMaterial({ color: 0xefe4cf }));
-    cars(cls[1].filter(l => l.some((v, i) => i % 2 === 0 && v > -3400 && v < 3400)));
-    tower();
-    let i = 0; const step = () => { buildChunk(D.b.slice(i, i + 2500), D.bz.slice(i, i + 2500), i); i += 2500; lbar.style.width = (85 + 15 * Math.min(1, i / D.b.length)) + '%';
-      if (i < D.b.length) requestAnimationFrame(step); else { trees(D.t); recolor(); $('#loader').classList.add('done'); watchSections(); } };
-    step();
+    let bar = 10; const more = v => { bar = Math.min(99, bar + v); lbar.style.width = bar + '%'; }, breathe = () => new Promise(r => setTimeout(r));
+    const [D] = await Promise.all([load('scene.json', [10, 50], 'City model'), R3.textures('assets/city/', () => more(4))]); SCENE = D; bar = 74; more(0);
+    lstat.textContent = 'Building the city…';
+    R3.sky(); R3.ground(); R3.setZones(D.zq); R3.roads(D.r); await breathe(); R3.bridges(); R3.tower(); R3.lamps(); await R3.cars(MOBILE ? 1200 : 4200, MOBILE ? '' : 'assets/city/cars.json'); more(4);
+    const cells = new Map(); D.b.forEach((b, i) => { let x = 0, y = 0; const n = (b.length - 3) / 2; for (let k = 3; k < b.length; k += 2) { x += b[k] / n; y += b[k + 1] / n; } const c = Math.floor(x / 600) + ',' + Math.floor(y / 600); (cells.get(c) || cells.set(c, []).get(c)).push([b, i, D.bz[i]]); });
+    let n = 0; for (const l of cells.values()) { R3.chunk(l); if (++n % 24 === 0) { more(1.6); await breathe(); } }
+    R3.trees(D.t); await R3.plants('assets/city/plants.bin'); R3.streetTrees(D.r.filter(r => r.length > 4).map(r => { const p = []; for (let i = 1; i < r.length - 1; i += 2) p.push([r[i], r[i + 1]]); return [r[0], p]; }).filter(([, p]) => D.zq.some(z => p[0][0] > z[0] && p[0][0] < z[2] && p[0][1] > z[1] && p[0][1] < z[3])));
+    recolor(); setupExplore(); setQuality(0); watchSections(); lbar.style.width = '100%'; requestAnimationFrame(frame); setTimeout(() => { ready = true; $('#loader').classList.add('done'); document.body.classList.add('live'); }, 60);
   } catch (e) { lstat.textContent = 'Could not load: ' + e.message; console.error(e); }
 })();
 })();
