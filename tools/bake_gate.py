@@ -31,6 +31,18 @@ def arr(k):
 POOL = [(-13.4, -5.15, -10.0, 14.5), (5.15, 23.0, -10.2, 14.9)]
 LEFT, RIGHT = (-57.6, -4.9, -42.0, -30.4), (5.2, 17.8, -39.6, -32.2)
 ROOF = 4.5
+# the three roads west of the pool, as Ali knows them: 1 ends at the women's checkpoint, cars use only 2, 3 ends at the men's
+R1, R2, R3 = (-42.0, -35.0), (-34.0, -26.4), (-25.4, -18.4)
+FRONT, NEAR = -28.5, 35.0
+mid = lambda r: (r[0] + r[1]) / 2
+# road classes for the site: 0 side street, 1 street, 2 footpath, 3 a road closed to cars, 4 the cars' road through the gate
+NEW = [(3, [(mid(R1), 37.5), (mid(R1), FRONT - 1)]), (3, [(mid(R3), 37.5), (mid(R3), FRONT - 1)]),
+       (4, [(-36.5, -86.9), (-36.6, -79), (-35.6, -67), (-32.6, -55), (-30.4, -46), (mid(R2), -38), (mid(R2), 0), (mid(R2), 38.5)]),
+       (2, [(mid(R1), FRONT - 8), (-40.6, -46), (-42.2, -56), (-42.4, -80), (-42.4, -86.3), (-47.7, -86.7), (-48.7, -89.4)]),
+       (2, [(mid(R3), FRONT - 8), (-22.6, -46), (-26.4, -66), (-28.0, -80), (-28.1, -90.5)]),
+       (2, [(-24.9, 150.9), (-26.7, 145.6), (-28.1, 141.6), (-31.3, 136.7), (-34.6, 127.3), (-27.3, 66.4), (-27.0, 46)]),
+       (0, [(0.1, -24.7), (-17.6, -24.2)])]
+DROP = [14914, 14915, 15050, 15572, 15595, 15594, 14850]     # the map's pieces these replace
 STONE, DARK, WHITE, YELLOW, RED = (.50, .43, .335), (.03, .04, .045), (.66, .63, .57), (.60, .33, .035), (.42, .045, .03)
 STEEL, ROOFC, PANEL = (.035, .036, .038), (.47, .40, .31), (.56, .50, .41)
 P, T, COL, KIND = [], [], [], []       # KIND: 0 plain, 1 glass that is lit at night, 2 a lamp globe
@@ -77,13 +89,39 @@ def room(x0, x1, z0, z1, h, win):
 def booth(x0, x1, z0, z1):
     box(x0, x1, 0, .95, z0, z1, STONE); box(x0 + .1, x1 - .1, .95, 2.7, z0 + .1, z1 - .1, DARK, 1); box(x0, x1, 2.7, 3.2, z0, z1, STONE, floor=True)
 
-canopy(*LEFT, [(-44, -32.6)]); canopy(*RIGHT, [])
-room(-25, -14, -39.5, -33.5, ROOF, .06); room(9.4, 14.2, -38, -33.6, ROOF, .06)
-booth(-8.8, -6.1, -37.6, -34); booth(-32, -29.4, -37.6, -34); booth(-47, -44.4, -37.6, -34)
+def checkpoint(r, women):
+    x, z = mid(r), FRONT; a, b = x - 3.7, x + 3.7
+    box(a, b, 0, 3.5, z - 7.5, z - .3, STONE)                               # the search room, its door in the middle
+    box(a - .15, b + .15, 3.5, 3.95, z - 7.7, z, PANEL, floor=True)
+    box(a, x - 1.0, 0, 3.5, z - .3, z, STONE); box(x + 1.0, b, 0, 3.5, z - .3, z, STONE); box(x - 1.0, x + 1.0, 2.35, 3.5, z - .3, z, STONE)
+    quad((x - 1.0, 0, z - .28), (2, 0, 0), (0, 2.35, 0), DARK, 1)
+    for s in (-1, 1): box(x + s * 2.35 - .7, x + s * 2.35 + .7, 1.7 if women else 1.1, 2.5, z, z + .05, DARK, 1)
+    box(x - 3.2, x + 3.2, 2.9, 3.12, z + .02, z + 4.6, ROOFC, floor=True)   # shade over the queue
+    for s in (-1, 1): box(x + s * 2.95 - .09, x + s * 2.95 + .09, 0, 2.9, z + 4.2, z + 4.38, STEEL, step=1)
+    if women: box(x - 1.7, x + 1.7, 0, 2.15, z + 2.3, z + 2.5, PANEL, step=.8)   # a screen, so nobody sees in from the road
+    else:
+        for s in (-.62, .62):                                               # two walk-through frames
+            for t in (-.5, .42): box(x + s + t, x + s + t + .08, 0, 2.2, z + 1.4, z + 1.95, STEEL, step=1)
+            box(x + s - .5, x + s + .5, 2.1, 2.26, z + 1.4, z + 1.95, STEEL, step=1)
+    for s in (-1, 1):                                                       # rails that make a line of the queue
+        q = 2.1 if women else 1.35
+        for h in (.55, 1.0): box(x + s * q - .03, x + s * q + .03, h, h + .06, z + (2.6 if women else 2.1), z + 9, STEEL, step=3)
+        for i in range(4): box(x + s * q - .035, x + s * q + .035, 0, 1.06, z + 2.7 + i * 2.05, z + 2.77 + i * 2.05, STEEL, step=3)
+    for i in range(5): box(r[0] + .9 + i * 1.3 - .1, r[0] + .9 + i * 1.3 + .1, 0, .82, NEAR - .1, NEAR + .1, YELLOW if i % 2 else WHITE, step=3)
+    LIGHTS.append((x, 2.8, z + 2.6, 3.0)); LIGHTS.append((x - 2.5, 3.6, z + .8, 1.4)); LIGHTS.append((x + 2.5, 3.6, z + .8, 1.4))
+canopy(*LEFT, [(-34.2, -26.2)]); canopy(*RIGHT, [])
+checkpoint(R1, True); checkpoint(R3, False)
+for x0, x1 in ((R1[1], R2[0]), (R2[1], R3[0])):                             # islands between the roads
+    box(x0 + .16, x1 - .16, 0, .2, -28, 33, PANEL, step=2)
+    for s, x in ((0, x0), (1, x1 - .16)):
+        for i in range(43): box(x, x + .16, 0, .24, -27.6 + i * 1.4, -27.6 + i * 1.4 + 1.36, WHITE if i % 2 else YELLOW, step=9)
+room(-48.7, -43.0, -25, -16.1, 3.5, .06)                                    # the guard room beside road 1, on its mapped spot
+room(-17.2, -10, -39.5, -33.5, ROOF, .06); room(9.4, 14.2, -38, -33.6, ROOF, .06)
+booth(-8.8, -6.1, -37.6, -34); booth(-47, -44.4, -37.6, -34)
 # the name wall and its two posts
 box(8.4, 18.6, 0, 2.7, -17.2, -16.6, STONE); box(8.0, 8.5, 0, 3.1, -17.4, -16.4, PANEL); box(18.5, 19, 0, 3.1, -17.4, -16.4, PANEL)
 # raised barriers beside the lanes
-for x, z, s in ((-4.95, -29.4, -1), (4.95, -31.2, 1), (-33.2, -29.4, 1), (-42.8, -29.4, -1)):
+for x, z, s in ((-4.95, -29.4, -1), (4.95, -31.2, 1), (-34.4, -26.6, -1), (-26.0, -26.6, 1)):
     box(x - .18, x + .18, 0, 1.05, z - .18, z + .18, STEEL)
     for i in range(8):
         y, d = 1.0 + i * .52, s * i * .07
@@ -167,9 +205,10 @@ Image.fromarray(g).save(OUT + 'gate_ground.webp', quality=88, method=6)
 # ---------------------------------------------------------------- planting, clear of the roads and buildings on the map
 M = json.load(open(ROOT + '/scene.json'))
 ROADS = []
-for q in M['r']:
+for i, q in enumerate(M['r']):
     L = [to_local((q[i], q[i + 1])) for i in range(1, len(q) - 1, 2)]
-    if any(abs(a) < 160 and abs(b) < 160 for a, b in L): ROADS.append(((3, 4.6, 1.6)[min(q[0], 2)], L))
+    if i not in DROP and any(abs(a) < 160 and abs(b) < 160 for a, b in L): ROADS.append(((3, 4.6, 1.6)[min(q[0], 2)], L))
+for c, L in NEW: ROADS.append(((3, 4.6, 1.6, 3.9, 4.2)[c], L))
 def road(x, z):
     m = 1e9
     for w, L in ROADS:
@@ -177,7 +216,7 @@ def road(x, z):
             a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((x, z) - a) @ d / max(d @ d, 1e-6), 0, 1); m = min(m, np.linalg.norm((x, z) - a - d * t) - w)
     return m
 def free(x, z, r):
-    for x0, x1, z0, z1 in POOL + [LEFT, RIGHT, (7.5, 19.5, -18, -15.8), (-5.4, 5.4, -30, 34)]:
+    for x0, x1, z0, z1 in POOL + [LEFT, RIGHT, (7.5, 19.5, -18, -15.8), (-5.4, 5.4, -30, 34), (-49, -18, -40, 38)]:
         if x0 - r < x < x1 + r and z0 - r < z < z1 + r: return False
     return road(x, z) > r
 plants = []                               # map x, y, height, kind (0-3 palms, 4-6 trees)
@@ -199,6 +238,8 @@ def row(x0, z0, x1, z1):
 for s in (-1, 1): row(s * 5.5, 16.2, s * 5.5, 30); row(s * 5.5, -11.8, s * 5.5, -28)
 row(-14.4, -9.5, -14.4, 14); row(24, -9.7, 24, 14.4); row(8.2, -15.6, 18.8, -15.6)
 hedge = [h for h in hedge if road(h[0], h[1]) > .4]
+for x in ((R1[1] + R2[0]) / 2, (R2[1] + R3[0]) / 2):
+    for i in range(48): hedge.append((x + rng.normal() * .03, -24 + i * 1.15, rng.random() * 6.28, .5 + rng.random() * .16, int(rng.integers(0, 3))))
 print('plants', len(plants), 'hedge', len(hedge))
 
 # ---------------------------------------------------------------- pack: json header, then the numbers
@@ -213,6 +254,8 @@ put('M.p', q(P), np.int16); put('M.i', T, np.uint16 if len(P) < 65536 else np.ui
 put('M.c', np.sqrt(np.clip(COL, 0, 1)) * 255, np.uint8); put('M.o', np.stack([ao * 255, np.sqrt(np.clip(nite / 4, 0, 1)) * 255, KIND], 1), np.uint8)
 for i in range(3): put(f'S{i}.p', q(arr(f'shrub{i}.p')), np.int16); put(f'S{i}.i', arr(f'shrub{i}.i'), np.uint16); put(f'S{i}.c', arr(f'shrub{i}.c'), np.uint8)
 head['at'] = [*C.tolist(), *Z.tolist()]; head['pool'] = POOL; head['flag'] = FLAG; head['ground'] = [*GX, *GZ]
+head['drop'] = DROP; head['roads'] = [[c, *[round(float(v), 2) for p in L for v in to_map(*p)]] for c, L in NEW]
+head['signs'] = [[mid(R1), FRONT + .06, 0], [mid(R3), FRONT + .06, 1]]; head['posts'] = [[mid(R1), 3.7, FRONT], [mid(R3), 3.7, FRONT]]
 head['roofs'] = [LEFT, RIGHT]; head['lamps'] = LAMPS
 head['plants'] = [[round(float(v), 1) for v in p] for p in plants]; head['hedge'] = [[round(float(v), 2) for v in h] for h in hedge]
 head['jets'] = [[6.7, z, 2.3, .16, 80] for z in np.arange(-8.4, 13.6, 1.9).round(1).tolist()] + [[-6.7, z, 2.3, .16, 80] for z in np.arange(-8.4, 13.6, 1.9).round(1).tolist()] + [[14.6, 2.3, 7.4, .34, 1000], [-9.9, 2.3, 5.2, .3, 700]]

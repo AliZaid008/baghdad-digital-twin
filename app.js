@@ -1,5 +1,5 @@
-import { City, sunFor } from './city.js?v=20261225b';
-import { entrance, clearing, REPLACED } from './entrance.js?v=20261225b';
+import { City, sunFor } from './city.js?v=20261225d';
+import { gate, entrance, clearing, REPLACED } from './entrance.js?v=20261225d';
 
 (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -268,7 +268,7 @@ function setupExplore() {
   addEventListener('keydown', e => { if (page !== 'explore' || /input|select|textarea/i.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); camInstant(); keys.add(k); } });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
-  $$('#exgo button').forEach(b => b.onclick = () => flyTo(b.dataset.g));
+  $$('#exgo button').forEach(b => b.onclick = () => { if (b.dataset.g === 'gate' && exLayer !== 'none') $('#exlayers [data-l=none]').click(); flyTo(b.dataset.g); }); // the gate is there to be looked at, so the heat colours step aside
   $$('#exlayers button').forEach(b => b.onclick = () => { exLayer = b.dataset.l; $$('#exlayers button').forEach(x => x.classList.toggle('on', x === b)); recolor(R, exHour, exLayer); launch('heat'); });
   $('#ex-hr').oninput = () => { exHour = +$('#ex-hr').value; $('#ex-hro').textContent = hh(exHour); recolor(R, exHour, exLayer); if (typeof selB === 'number' && selB >= 0) info(selB); };
 }
@@ -279,7 +279,9 @@ function pick(x, y) {
 function polyArea(b) { let A = 0; const n = (b.length - 3) / 2; for (let i = 0; i < n; i++) { const x1 = b[3 + i * 2], y1 = b[4 + i * 2], x2 = b[3 + ((i + 1) % n) * 2], y2 = b[4 + ((i + 1) % n) * 2]; A += x1 * y2 - x2 * y1; } return Math.abs(A) / 2; }
 const PLACE = {
   arch: ['The Open Mind', 'قوس جامعة بغداد', 'The arch over the Jadriyah entrance, designed by Walter Gropius and The Architects Collaborative with the campus.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, as on the Campus page']]],
-  canopy: ['Jadriyah entrance', 'بوابة الجادرية', 'The entrance building just behind the arch, where cars and people are let in.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, simplified']]],
+  women: ['Women’s checkpoint', 'تفتيش النساء', 'The far road ends here. No cars use it.', [['Place', 'Jadriyah entrance'], ['Layout', 'from our team, who study here'], ['Building', 'our own design']]],
+  men: ['Men’s checkpoint', 'تفتيش الرجال', 'The road beside the pool ends here. No cars use it.', [['Place', 'Jadriyah entrance'], ['Layout', 'from our team, who study here'], ['Building', 'our own design']]],
+  canopy: ['Jadriyah entrance', 'بوابة الجادرية', 'The roof over the gate. Cars use the middle road; the roads on each side of it end at the checkpoints.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, simplified']]],
 };
 function info(gi) {
   if (PLACE[gi]) { const [en, ar, t, rows] = PLACE[gi]; $('#exinfo').innerHTML = `<button class="x" aria-label="Close">×</button><h4>${en}</h4><div class="ar">${ar}</div><p>${t}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${gi === 'arch' ? '<a class="more" href="#campus">See it up close →</a>' : ''}`; $('#exinfo').hidden = false; $('#exinfo .x').onclick = () => { $('#exinfo').hidden = true; selB = -1; }; return; }
@@ -548,7 +550,7 @@ function buildAssumptions() {
 let CAMPUS = null; // the campus stage loads with its page
 async function campusPage(on) {
   if (document.body.classList.contains('no-gl')) return;
-  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225b'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
+  if (!CAMPUS && on) { const m = await import('./campus.js?v=20261225d'); CAMPUS = m.campus({ pause: v => { if (R3) R3.paused = v; }, flyTo, shadows: () => { if (R3) R3.shadowDirty = true; } }); if (page !== 'campus') return; }
   if (CAMPUS) on ? CAMPUS.enter() : CAMPUS.leave();
 }
 const PAGES = ['home', 'lab', 'explore', 'compare', 'benchmarks', 'ai', 'campus', 'data'];
@@ -592,12 +594,12 @@ function watchSections() { addEventListener('hashchange', route); route(); }
     if (!R3) { document.body.classList.add('no-gl'); $('.exh p').textContent = 'This browser has 3D drawing turned off, so this is a picture of the city. The results and charts on the other pages all work.'; if (CAMPUS) CAMPUS.leave(); $('#loader').classList.add('done'); watchSections(); return; }
     PINS.forEach(p => { const d = document.createElement('div'); d.className = 'pin'; const b = document.createElement('b'); b.textContent = p.en; const i = document.createElement('i'); i.textContent = p.ar; b.appendChild(i); d.appendChild(b); d.appendChild(document.createElement('s')); $('#pins').appendChild(d); p.el = d; });
     let bar = 10; const more = v => { bar = Math.min(99, bar + v); lbar.style.width = bar + '%'; }, breathe = () => new Promise(r => setTimeout(r));
-    const [D] = await Promise.all([load('scene.json', [10, 50], 'City model'), R3.textures('assets/city/', () => more(4))]); SCENE = D; bar = 74; more(0);
+    const [D, , G] = await Promise.all([load('scene.json', [10, 50], 'City model'), R3.textures('assets/city/', () => more(4)), gate('assets/city/')]); D.r = G.roads(D.r); SCENE = D; bar = 74; more(0);
     lstat.textContent = 'Building the city…';
     R3.sky(); R3.ground(); R3.setZones(D.zq); R3.roads(D.r); await breathe(); R3.bridges(); R3.tower(); R3.lamps(); await R3.cars(MOBILE ? 1200 : 4200, MOBILE ? '' : 'assets/city/cars.json'); more(4);
     const cells = new Map(); D.b.forEach((b, i) => { if (REPLACED(i)) return; let x = 0, y = 0; const n = (b.length - 3) / 2; for (let k = 3; k < b.length; k += 2) { x += b[k] / n; y += b[k + 1] / n; } const c = Math.floor(x / 600) + ',' + Math.floor(y / 600); (cells.get(c) || cells.set(c, []).get(c)).push([b, i, D.bz[i]]); });
     let n = 0; for (const l of cells.values()) { R3.chunk(l); if (++n % 24 === 0) { more(1.6); await breathe(); } }
-    R3.clear = clearing; await entrance(R3, 'assets/city/'); R3.trees(D.t); await R3.plants('assets/city/plants.bin'); R3.streetTrees(D.r.filter(r => r.length > 4).map(r => { const p = []; for (let i = 1; i < r.length - 1; i += 2) p.push([r[i], r[i + 1]]); return [r[0], p]; }).filter(([, p]) => D.zq.some(z => p[0][0] > z[0] && p[0][0] < z[2] && p[0][1] > z[1] && p[0][1] < z[3])));
+    R3.clear = clearing; await entrance(R3, G); R3.trees(D.t); await R3.plants('assets/city/plants.bin'); R3.streetTrees(D.r.filter(r => r.length > 4).map(r => { const p = []; for (let i = 1; i < r.length - 1; i += 2) p.push([r[i], r[i + 1]]); return [r[0], p]; }).filter(([, p]) => D.zq.some(z => p[0][0] > z[0] && p[0][0] < z[2] && p[0][1] > z[1] && p[0][1] < z[3])));
     recolor(); setupExplore(); setQuality(0); watchSections(); lbar.style.width = '100%'; requestAnimationFrame(frame); setTimeout(() => { ready = true; $('#loader').classList.add('done'); }, 60);
   } catch (e) { lstat.textContent = 'Could not load: ' + e.message; console.error(e); }
 })();
