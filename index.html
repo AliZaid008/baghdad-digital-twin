@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baghdad Digital Twin</title>
 <meta name="description" content="A live 3D digital twin of Al-Karrada, Al-Jadriyah and the University of Baghdad campus: scenarios, results, comparisons and benchmarks against real 2025 data.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@500;700&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209c">
+<link rel="preload" href="assets/fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=20261225">
 </head>
 <body data-page="home">
 <canvas id="gl"></canvas>
+<video id="open" muted playsinline preload="auto" poster="film/open.jpg"></video>
+<div id="dip"></div>
 <div id="veil"></div>
 <div id="pins"></div>
 
-<div id="loader"><div class="lw"><div class="lt">Building Baghdad</div><div class="lbar"><i id="lbar"></i></div><div class="ls" id="lstat">Loading the city…</div></div></div>
+<div id="loader"><div class="lw"><div class="lt">Baghdad, one moment</div><div class="lbar"><i id="lbar"></i></div><div class="ls" id="lstat">Loading the city…</div></div></div>
 
 <nav id="nav">
   <a class="brand" href="#home">Baghdad Digital Twin <span class="ar">التوأم الرقمي لبغداد</span></a>
@@ -22,34 +23,37 @@
 </nav>
 
 <main>
-<!-- PRESENT -->
 <!-- HOME -->
-<section class="page" id="p-home" data-cam="hero">
-  <div class="home">
-    <div class="home-l">
-      <div class="kicker"><i></i>Al-Karrada · Al-Jadriyah · University of Baghdad</div>
-      <h1 class="reveal"><span>Baghdad</span><span>Digital Twin</span></h1>
-      <div class="hero-ar reveal2">التوأم الرقمي لبغداد</div>
-      <p class="lead reveal3">A living 3D copy of two Baghdad districts and the university campus. Pick a day, change the city, and see what happens to heat, traffic, electricity and air, hour by hour, checked against real 2025 data.</p>
-      <div class="hero-stats reveal3">
-        <div><b data-count="15489">0</b><span>district buildings</span></div>
-        <div><b data-count="176">0</b><span>simulated zones</span></div>
-        <div><b data-count="8760">0</b><span>hours of real 2025 weather</span></div>
-        <div><b id="hs-ms">2 ms</b><span>per simulation</span></div>
-      </div>
-      <a class="cta reveal3" href="#lab">Open the scenario lab</a>
+<section class="page" id="p-home">
+  <div class="reel">
+    <div class="bar t"></div>
+    <div class="title">
+      <h1>Baghdad<br>Digital Twin</h1>
+      <div class="hero-ar" lang="ar">التوأم الرقمي لبغداد</div>
+      <p>Two districts and a university campus, rebuilt from real maps and a year of real weather. Change the city here before anyone changes it out there.</p>
+      <div class="acts"><a class="cta" href="#lab">Open the scenario lab</a><button class="play" id="play-film"><i></i>Watch the film</button></div>
     </div>
-    <div class="tl" aria-live="off">
-      <div class="tl-h"><b id="tl-clock">06:00</b><span>Time-lapse · real hottest day of 2025 (28 July)</span></div>
-      <div class="tl-row"><div><span>Hottest air now</span><b id="tl-temp">–</b></div><div><span>Power demand</span><b id="tl-mw">–</b></div><div><span>Traffic</span><b id="tl-tr">–</b></div></div>
-      <div class="tl-bar"><i id="tl-p"></i></div>
+    <div class="bar b" aria-live="off">
+      <div class="hud"><b><span id="tl-place">The Tigris</span><i id="tl-ar" lang="ar">دجلة</i></b><span class="opt">28 July 2025, the hottest day</span></div>
+      <svg id="day" viewBox="0 0 230 40" preserveAspectRatio="none" role="img" aria-label="Electricity demand through the day"><path id="day-all"/><path id="day-past" class="past"/></svg>
+      <div class="hud r"><span id="tl-clock">13:20</span><span id="tl-temp"></span><span><em class="opt">demand</em><span id="tl-mw"></span></span></div>
     </div>
   </div>
-  <div class="tiles">
-    <a href="#lab" class="tile"><span class="tn">Scenario lab</span><b>9 days to test</b><em>Heatwave, rush hour, car-free, winter, with results in plain words</em></a>
-    <a href="#compare" class="tile"><span class="tn">Compare</span><b>Karrada vs Jadriyah</b><em>Hour-by-hour charts and every scenario side by side</em></a>
-    <a href="#benchmarks" class="tile"><span class="tn">Benchmarks</span><b id="tile-bench">r = 0.78</b><em>The model checked against satellites, weather and air-quality data</em></a>
-    <a href="#campus" class="tile"><span class="tn">Campus</span><b>595 buildings</b><em>The University of Baghdad and its 82.7 m Presidency Tower</em></a>
+  <div class="chap">
+    <p class="facts"><b data-count="15489">15,489</b> buildings, <b data-count="176">176</b> blocks and <b data-count="8760">8,760</b> hours of measured weather. A whole day in the city runs in <b id="hs-ms">2 ms</b>, right in your browser.</p>
+    <div class="rows">
+      <ol id="rows">
+        <li class="on"><a href="#lab"><i>01</i><div><b>Scenario lab</b><span>Pick a heatwave, a jam or a car-free Friday and read what it does to the city.</span></div></a></li>
+        <li><a href="#explore"><i>02</i><div><b>Explore</b><span>Fly anywhere and click any building.</span></div></a></li>
+        <li><a href="#compare"><i>03</i><div><b>Compare</b><span>Karrada against Jadriyah, hour by hour, and every scenario side by side.</span></div></a></li>
+        <li><a href="#benchmarks"><i>04</i><div><b>Benchmarks</b><span>The model against satellites, weather stations and air-quality data.</span></div></a></li>
+        <li><a href="#ai"><i>05</i><div><b>AI forecast</b><span>Tomorrow's heat, predicted from the last three days.</span></div></a></li>
+        <li><a href="#campus"><i>06</i><div><b>Campus</b><span>The gate, the tower and all 595 buildings of the University of Baghdad.</span></div></a></li>
+        <li><a href="#data"><i>07</i><div><b>Data</b><span>What is measured, what is simulated, and every assumption.</span></div></a></li>
+      </ol>
+      <div class="view" id="view" aria-hidden="true"></div>
+    </div>
+    <p class="credit"><b>The film.</b> “The day we ran twice” was made from this twin's own city data. Its plain houses, fields and shop names are invented; the city on this site is not. Car models: openx-assets by Dogan Ulus (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and MPL 2.0), with models by Armored Wave, razor24, Daniel Zhabotinsky, Lexyc16, Max and kekomag (CC BY 4.0), rendered in our light. People and their movement: Microsoft Rocketbox (MIT). Voice: Kokoro (Apache 2.0). Map: © OpenStreetMap contributors.</p>
   </div>
 </section>
 
@@ -76,7 +80,7 @@
       <p class="svnote" id="sv-note">Saved scenarios appear on the Compare page, side by side.</p>
     </aside>
     <div class="mapui">
-      <div class="layers" id="layers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button></div>
+      <div class="layers" id="layers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button><button data-l="none">Real city</button></div>
       <div class="legend"><div class="lg-t" id="lg-t">Air temperature at 15:00</div><div class="lg-bar" id="lg-bar"></div><div class="lg-n"><span id="lg-a"></span><span id="lg-b"></span></div></div>
       <div class="clock"><b id="ck-h">15:00</b><span id="ck-s">July day</span></div>
       <div class="hour"><span class="hl">Hour</span><button id="play" aria-label="Play the day">▶</button><input id="hr" type="range" min="0" max="23" step="1" value="15" aria-label="Hour of the day"><output id="hro">15:00</output></div>
@@ -142,10 +146,10 @@
   <div class="exui">
     <div class="extop">
       <div class="exh"><h2>Explore</h2><p>Drag to turn · right-drag or Shift+drag to move · scroll or pinch to zoom · W A S D / arrows to fly · Q E to turn · click any building</p></div>
-      <div class="exgo" id="exgo"><button data-g="both">Overview</button><button data-g="karrada">Karrada</button><button data-g="jadriyah">Jadriyah</button><button data-g="campusv">Campus</button><button data-g="campus">Presidency Tower</button></div>
+      <div class="exgo" id="exgo"><button data-g="both">Overview</button><button data-g="karrada">Karrada</button><button data-g="jadriyah">Jadriyah</button><button data-g="campusv">Campus</button><button data-g="gate">University gate</button><button data-g="campus">Presidency Tower</button></div>
     </div>
     <div class="exinfo" id="exinfo" hidden></div>
-    <div class="exbot"><div class="layers ex" id="exlayers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button></div>
+    <div class="exbot"><div class="layers ex" id="exlayers"><button data-l="temp" class="on">Heat</button><button data-l="traffic">Traffic</button><button data-l="power">Electricity</button><button data-l="no2">NO₂ air</button><button data-l="none">Real city</button></div>
       <div class="exhr"><span id="ex-s">Normal summer day</span><input id="ex-hr" type="range" min="0" max="23" step="1" value="15" aria-label="Hour"><output id="ex-hro">15:00</output></div></div>
   </div>
 </section>
@@ -173,20 +177,32 @@
 
 <!-- CAMPUS -->
 <section class="page" id="p-campus" data-cam="campus">
-  <div class="camp">
-    <div class="cp">
-      <h2>University of Baghdad, building by building</h2>
-      <p>A separate, more detailed twin of the 175-hectare Jadriyah campus, built from mapped data only.</p>
-      <div class="cstats">
-        <div><b>595</b><span>campus buildings</span></div>
-        <div><b>272</b><span>new outlines from Microsoft satellite data</span></div>
-        <div><b>1,167</b><span>mapped trees</span></div>
-        <div><b>82.7<small> m</small></b><span>Presidency Tower, from 18 mapped parts</span></div>
+  <div class="stage" id="stage">
+    <canvas id="uob" aria-label="Live 3D view of the University of Baghdad"></canvas>
+    <div class="cut" id="uob-cut"><i></i><b></b><span lang="ar" dir="rtl"></span><em id="uob-bar"></em></div>
+    <div class="bar t"></div>
+    <div class="sign"><h1 id="uob-t">The Open Mind</h1><div class="hero-ar" lang="ar" id="uob-ar">قوس جامعة بغداد</div><p id="uob-s"></p></div>
+    <div class="bar b">
+      <div class="places" id="uob-places"><button data-p="gate"><i>01</i>Gate</button><button data-p="tower"><i>02</i>Tower</button><button data-p="all"><i>03</i>Campus</button></div>
+      <div class="shots"><div id="uob-views"></div><button id="uob-fly">Play the flight</button></div>
+      <div class="lux"><label><span>Sunset</span><input id="uob-time" type="range" min="0" max="1" step="0.001" value="0.62" aria-label="Light, from sunset to night"><span>Night</span></label><button id="uob-q" aria-pressed="false">More detail</button><span id="uob-stat"></span></div>
+    </div>
+  </div>
+  <div class="chap">
+    <p class="facts">The campus has its own, more detailed twin: <b>595</b> buildings and <b>1,167</b> trees on 175 hectares, built from mapped data only.</p>
+    <div class="cgrid">
+      <dl class="cstats">
+        <div><dt>Campus buildings</dt><dd>595</dd></div>
+        <div><dt>New outlines from Microsoft satellite data</dt><dd>272</dd></div>
+        <div><dt>Mapped trees</dt><dd>1,167</dd></div>
+        <div><dt>Presidency Tower, from 18 mapped parts</dt><dd>82.7 m</dd></div>
+      </dl>
+      <div>
+        <h3>Where the heights come from</h3>
+        <div class="hbar"><i style="width:20.7%" class="s"></i><i style="width:4.4%" class="f"></i><i style="width:74.9%" class="g"></i></div>
+        <div class="hleg"><span class="s">123 heights sourced</span><span class="f">26 from floor counts</span><span class="g">446 estimated</span></div>
+        <p class="note">We tested satellite heights (3D-GloBFP, 2024) on the 38 campus buildings with known heights: about 6.5 m off on average, no better than a flat guess, so they are not used. Counting floors on site is the next step.</p>
       </div>
-      <div class="hbar"><i style="width:20.7%" class="s"></i><i style="width:4.4%" class="f"></i><i style="width:74.9%" class="g"></i></div>
-      <div class="hleg"><span class="s">123 heights sourced</span><span class="f">26 from floor counts</span><span class="g">446 estimated</span></div>
-      <p class="note">We tested satellite heights (3D-GloBFP, 2024) on the 38 campus buildings with known heights: about 6.5 m off on average, no better than a flat guess, so they are not used. Counting floors on site is the next step.</p>
-      <div class="camv"><button data-c="campus" class="on">Presidency Tower</button><button data-c="campusv">Whole campus</button></div>
     </div>
   </div>
 </section>
@@ -199,6 +215,8 @@
       <thead><tr><th>Layer</th><th>Status</th><th>Source</th></tr></thead>
       <tbody>
         <tr><td>Buildings, streets, water, trees</td><td><span class="tag r">Real</span></td><td>OpenStreetMap, GlobalBuildingAtlas 2025, Microsoft ML Buildings (via Overture Maps), Meta/WRI 1 m canopy height</td></tr>
+        <tr><td>Look of the city: wall patterns, window lights, tree shapes, cars, the shape of the bridges</td><td><span class="tag s">Drawn</span></td><td>Made in Blender for this site and placed on the mapped footprints, streets and trees. Extra trees fill the areas mapped as green</td></tr>
+        <tr><td>The gate and the tower on the Campus page, and the gate in Explore</td><td><span class="tag s">Modelled</span></td><td>Our own 3D models, made for the film and this site. The gate stands where OpenStreetMap places it; its planting is laid out by us</td></tr>
         <tr><td>Land cover under the city</td><td><span class="tag r">Real</span></td><td>ESA WorldCover 10 m</td></tr>
         <tr><td>Surface temperature per zone</td><td><span class="tag r">Real</span></td><td>Landsat 8/9, July 2025</td></tr>
         <tr><td>Vegetation (NDVI)</td><td><span class="tag r">Real</span></td><td>Sentinel-2</td></tr>
@@ -219,14 +237,16 @@
       <li><b>NO₂:</b> background + traffic emissions, rising 1.5% for each °C above 35 °C.</li>
       <li><b>Results:</b> peak and average values, hours above 45 °C per resident, residents above the WHO NO₂ guideline.</li>
     </ol>
+    <p class="foot">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Fonts: Cormorant Garamond, IBM Plex and Amiri, SIL Open Font License. 3D drawing: three.js, MIT.</p>
     <p class="foot">College of Artificial Intelligence · University of Baghdad · Big Data. The model in this site is a line-by-line port of the team's Python model (simulate.py) without the random noise; on four test scenarios it matches the Python results to within 0.1%.</p>
   </div></div>
 </section>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="cinema" role="dialog" aria-label="The film" aria-hidden="true"><video id="cinema-v" playsinline controls preload="none" poster="film/open.jpg"></video><button id="cinema-x">Close</button></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="engine.js?v=20261209c"></script>
-<script src="app.js?v=20261209c"></script>
+<script type="module" src="app.js?v=20261225"></script>
 </body>
 </html>
