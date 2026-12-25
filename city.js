@@ -73,7 +73,7 @@ export class City {
       uRes: { value: new T.Vector2(1, 1) }, uNoise: F(null), uRaw: F(0), uRefl: F(null), uReflOn: F(0), uSh0: F(null), uSh1: F(null), uSM0: { value: new T.Matrix4() }, uSM1: { value: new T.Matrix4() }, uShOn: F(this.mobile ? 0 : 1),
       uMask: F(null), uZone: F(null), uHeat: F(null), uBox: { value: new T.Vector4(BOX.x0, BOX.x1, BOX.y0, BOX.y1) }, uHeatBox: { value: new T.Vector4(0, 1, 0, 1) }, uMix: F(0), uSweep: F(1e6), uSweepDir: { value: new T.Vector2(-.75, .66) }, uLamp: { value: new T.Vector3(1.25, .70, .30) },
       uGround: F(null), uGroundFar: F(null), uWaterFar: F(null), uFarBox: { value: new T.Vector4(FAR.x0, FAR.x1, FAR.y0, FAR.y1) }, uWalls: F(null), uTrees: F(null), uRoofs: F(0), uRoofSweep: F(1e6), uGrow: F(0), uLit: F(.4), uSel: F(-1) };
-    this.leaf = 1; this.mirror = !this.mobile; this.chunks = []; this.shadowDirty = true; this.hour = 14; this.resize(innerWidth, innerHeight);
+    this.leaf = 1; this.mirror = !this.mobile; this.chunks = []; this.sights = []; this.marks = []; this.clear = null; this.shadowDirty = true; this.hour = 14; this.resize(innerWidth, innerHeight);
     if (!this.mobile) this.makeShadow();
   }
   mat(vs, fs, o = {}) { const { uniforms, ...p } = o; return new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...this.U, ...uniforms }, vertexShader: 'precision highp float; precision highp int;\n' + vs, fragmentShader: COMMON + SHADOW + MAPS + 'out vec4 O;\n' + fs, ...p }); }
@@ -131,7 +131,8 @@ export class City {
         O=vec4(finish(mix(air(c,d),dustCol(),smoothstep(0.,1700.,off))),fade); }`, { side: T.DoubleSide, transparent: road, polygonOffset: road, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   }
   ground() {
-    const g = new T.PlaneGeometry(60000, 60000); g.rotateX(-PI / 2); const m = new T.Mesh(g, this.groundMat(false)); m.renderOrder = 2; m.frustumCulled = false; m.userData.flat = true; this.S.add(m);
+    const e = [-30000, -9000]; for (let v = -5000; v <= 5000; v += 500) e.push(v); e.push(9000, 30000); // small squares under the city: on one huge one the depth is too coarse for thin things lying on it
+    const g = new T.PlaneGeometry(1, 1, e.length - 1, e.length - 1), gp = g.attributes.position; for (let i = 0; i < gp.count; i++) gp.setXY(i, e[i % e.length], -e[i / e.length | 0]); g.rotateX(-PI / 2); const m = new T.Mesh(g, this.groundMat(false)); m.renderOrder = 2; m.frustumCulled = false; m.userData.flat = true; this.S.add(m);
   }
   roads(list) {
     const P = [], UV = [], C = [], I = [], W = [2.75, 4.25, 7.5]; this.main = [];
@@ -233,14 +234,14 @@ export class City {
     if (this.SS) { const s = new T.Mesh(g, M[grow ? 's1' : 's0'] ||= new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: this.U, side: T.DoubleSide, vertexShader: 'precision highp float;' + vs(true), fragmentShader: 'precision highp float; out vec4 O;' + pic + 'void main(){ if(pic().a<.4) discard; O=vec4(1.); }' })); s.frustumCulled = false; this.SS.add(s); o.userData.s = s; }
     const lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (const t of list) for (const c of [0, 1]) { lo[c] = Math.min(lo[c], t[c]); hi[c] = Math.max(hi[c], t[c]); } o.userData.c = new T.Vector3((lo[0] + hi[0]) / 2, 5, -(lo[1] + hi[1]) / 2); o.userData.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2 + 14; o.userData.n = n; o.userData.on = true; return o;
   }
-  trees(list) { const L = []; list.forEach((t, i) => { if (this.isWet(t[0], t[1])) return; const h = clamp((t[2] >= 30 ? 7 + i % 5 : t[2]) || 8, 4.5, 14), k = hash(i * 1.13) * 10 | 0; if (this.mobile && i % 2) return; L.push([t[0] + (hash(i) - .5) * 5, t[1] + (hash(i + .5) - .5) * 5, h * (k < 4 ? 1.05 : .9), k < 4 ? k : 4 + k % 3]); }); this.treeMesh(L, false); }
+  trees(list) { const L = []; list.forEach((t, i) => { if (this.isWet(t[0], t[1]) || (this.clear && this.clear(t[0], t[1]))) return; const h = clamp((t[2] >= 30 ? 7 + i % 5 : t[2]) || 8, 4.5, 14), k = hash(i * 1.13) * 10 | 0; if (this.mobile && i % 2) return; L.push([t[0] + (hash(i) - .5) * 5, t[1] + (hash(i + .5) - .5) * 5, h * (k < 4 ? 1.05 : .9), k < 4 ? k : 4 + k % 3]); }); this.treeMesh(L, false); }
   streetTrees(ok) { // the planting that switches on with "Plant trees and grass"
-    const L = []; let i = 0; for (const [c, p] of ok) { const w = [4.2, 6.4, 9.6][c]; for (let j = 1; j < p.length; j++) { const a = p[j - 1], b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 8) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; for (let s = 6; s < l - 4; s += c ? 13 : 19) for (const sd of [-1, 1]) { i++; if (hash(i * 1.9) > .8) continue; const x = a[0] + ux * s - uy * sd * w, y = a[1] + uy * s + ux * sd * w; if (this.isWet(x, y) || (this.mobile && i % 3)) continue; const k = hash(i * 3.1) * 4 | 0; L.push([x, y, 6.5 + 4.5 * hash(i * 2.3), k === 3 ? 1 : 4 + k]); } } }
+    const L = []; let i = 0; for (const [c, p] of ok) { const w = [4.2, 6.4, 9.6][c]; for (let j = 1; j < p.length; j++) { const a = p[j - 1], b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 8) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; for (let s = 6; s < l - 4; s += c ? 13 : 19) for (const sd of [-1, 1]) { i++; if (hash(i * 1.9) > .8) continue; const x = a[0] + ux * s - uy * sd * w, y = a[1] + uy * s + ux * sd * w; if (this.isWet(x, y) || (this.clear && this.clear(x, y)) || (this.mobile && i % 3)) continue; const k = hash(i * 3.1) * 4 | 0; L.push([x, y, 6.5 + 4.5 * hash(i * 2.3), k === 3 ? 1 : 4 + k]); } } }
     this.fresh = this.treeMesh(L, true); this.setFresh(false); return L.length;
   }
   setFresh(v) { if (!this.fresh) return; for (const o of this.fresh) o.userData.on = v; this.shadowDirty = true; }
 
-  async plants(url) { const a = new Int16Array(await (await fetch(url)).arrayBuffer()), L = []; for (let i = 0; i < a.length; i += 4) if (!this.mobile || i % 12 === 0) L.push([a[i], a[i + 1], a[i + 2] / 10, a[i + 3]]); this.treeMesh(L, false); }
+  async plants(url) { const a = new Int16Array(await (await fetch(url)).arrayBuffer()), L = []; for (let i = 0; i < a.length; i += 4) if ((!this.mobile || i % 12 === 0) && !(this.clear && this.clear(a[i], a[i + 1]))) L.push([a[i], a[i + 1], a[i + 2] / 10, a[i + 3]]); this.treeMesh(L, false); }
 
   // ---------------------------------------------------------------- bridges: wherever a main road crosses the river it gets a deck, beams and piers
   bridges() {
@@ -289,11 +290,14 @@ export class City {
   }
   // which building is under this point of the screen
   pick(nx, ny) {
-    const ray = this.ray ||= new T.Raycaster(); ray.setFromCamera(new T.Vector2(nx, ny), this.cam); const h = ray.intersectObjects(this.chunks.map(c => c.me), false)[0]; if (!h) return -1;
+    const ray = this.ray ||= new T.Raycaster(); ray.setFromCamera(new T.Vector2(nx, ny), this.cam); const h = ray.intersectObjects(this.chunks.map(c => c.me), false)[0];
+    let best = h ? h.distance : 1e9, mark = null; const o = ray.ray.origin, r = ray.ray.direction; // places with a model of their own answer by name
+    for (const m of this.marks) { const p = [o.x - m.o[0], -o.z - m.o[1]], q = [r.x, -r.z], O = [p[0] * m.x[0] + p[1] * m.x[1], o.y, p[0] * m.z[0] + p[1] * m.z[1]], D = [q[0] * m.x[0] + q[1] * m.x[1], r.y, q[0] * m.z[0] + q[1] * m.z[1]]; let a = 0, b = 1e9; for (let i = 0; i < 3; i++) { const s = (m.b[i * 2] - O[i]) / D[i], t = (m.b[i * 2 + 1] - O[i]) / D[i]; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)); } if (a < b && a < best) { best = a; mark = m.id; } }
+    if (mark) return mark; if (!h) return -1;
     return h.object.geometry.attributes.bid.array[h.object.geometry.index.array[h.faceIndex * 3]] | 0;
   }
   project(v) { return (this.pj ||= new T.Vector3()).set(v.x, v.y, v.z).project(this.cam); }
-  select(i) { this.U.uSel.value = i; }
+  select(i) { this.U.uSel.value = typeof i === 'number' ? i : -1; }
 
   // ---------------------------------------------------------------- cars and street lamps
   async cars(N, url) {
@@ -379,6 +383,7 @@ export class City {
     for (const ch of this.chunks) if (ch.roofs) { const d = c.position.distanceTo(ch.c) - ch.r * .7, on = d < (this.mobile ? 350 : 800); if (on && !ch.junk && !this.busy) { this.clutter(ch); this.busy = true; } if (ch.junk) ch.junk.visible = on; } this.busy = false;
     const F = this.fr ||= new T.Frustum(), B = this.ball ||= new T.Sphere(); F.setFromProjectionMatrix(this.pv ||= new T.Matrix4()); this.pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); F.setFromProjectionMatrix(this.pv);
     for (const o of this.wood || []) { const u = o.userData, d = Math.max(1, p0.distanceTo(u.c) - u.r); B.center.copy(u.c); B.radius = u.r; o.visible = u.on && d < 9000 && F.intersectsSphere(B); o.geometry.instanceCount = Math.ceil(u.n * clamp(this.leaf * 900 / d, .12, 1)); if (u.s) u.s.visible = u.on && d < 1500; }
+    for (const f of this.sights) f(p0);
     this.drawShadows(); this.R.info.reset(); this.drawMirror(); this.skyMatrix(c); // directions only, so the camera's own place is taken out
     this.R.clear(); this.R.render(this.S, c);
   }

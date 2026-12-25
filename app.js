@@ -1,4 +1,5 @@
 import { City, sunFor } from './city.js?v=20261225';
+import { entrance, clearing, REPLACED } from './entrance.js?v=20261225';
 
 (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -126,12 +127,13 @@ const CAMS = {
   both: { t: [-150, 120], d: 4300, p: 56, a: 20 }, karrada: { t: [1330, 860], d: 1500, p: 66, a: 40 },
   jadriyah: { t: [-1450, -350], d: 2100, p: 64, a: 62 }, campusv: { t: [-2150, -1650], d: 1450, p: 66, a: 60 },
   compare: { t: [900, 800], d: 1100, p: 70, a: 120 }, bench: { t: [-500, 0], d: 6400, p: 42, a: 300 },
-  campus: { t: [-2391, -1706], d: 340, p: 72, a: 225, h: 36 }, faculties: { t: [-2050, -1950], d: 620, p: 68, a: 150, h: 10 }, data: { t: [-300, 150], d: 5600, p: 44, a: 200 },
+  campus: { t: [-2391, -1706], d: 340, p: 72, a: 225, h: 36 }, gate: { t: [-1634.4, -1023.4], d: 98, p: 81.5, a: 52, h: 14 }, faculties: { t: [-2050, -1950], d: 620, p: 68, a: 150, h: 10 }, data: { t: [-300, 150], d: 5600, p: 44, a: 200 },
 };
 const PINS = [
   { p: [1590, 874, 40], en: 'Al-Karrada', ar: 'الكرادة', on: ['both', 'karrada'] }, { p: [-1095, -208, 40], en: 'Al-Jadriyah', ar: 'الجادرية', on: ['both', 'jadriyah'] },
   { p: [-2390, -1706, 86], en: 'Presidency Tower', ar: 'برج رئاسة الجامعة', on: ['campusv', 'campus'] }, { p: [-2000, -1850, 40], en: 'University of Baghdad', ar: 'جامعة بغداد', on: ['jadriyah'] },
   { p: [-2458, -1754, 15], en: 'Central Library', ar: 'المكتبة المركزية', on: ['campus'] },
+  { p: [-1639.7, -1019.3, 26], en: 'The Open Mind', ar: 'قوس جامعة بغداد', on: ['campusv', 'faculties'] },
 ];
 let camKey = 'both';
 const cs = { tx: -300, ty: 200, d: 9000, p: 60, a: -20, h: 0 }; let from = { ...cs }, to = { ...cs }, t0 = 0, dur = 1, drift = 0;
@@ -248,7 +250,7 @@ function keyMove(dt) { if (!keys.size) return; const sp = cs.d * .8 * dt, a = (c
   if (keys.has('w') || keys.has('arrowup')) my -= 1; if (keys.has('s') || keys.has('arrowdown')) my += 1; if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
   // forward = towards where the camera looks
   const fw = -my; cs.tx += (-mx * Math.cos(a) - fw * Math.sin(a)) * sp; cs.ty += (mx * Math.sin(a) - fw * Math.cos(a)) * sp;
-  if (keys.has('q')) cs.a -= 60 * dt; if (keys.has('e')) cs.a += 60 * dt; if (keys.has('r')) cs.d = Math.max(60, cs.d * (1 - dt)); if (keys.has('f')) cs.d = Math.min(9000, cs.d * (1 + dt));
+  if (keys.has('q')) cs.a -= 60 * dt; if (keys.has('e')) cs.a += 60 * dt; if (keys.has('r')) cs.d = Math.max(38, cs.d * (1 - dt)); if (keys.has('f')) cs.d = Math.min(9000, cs.d * (1 + dt));
   from = { ...cs }; to = { ...cs }; }
 function setupExplore() {
   let drag = null, moved = 0, pinch = null;
@@ -259,23 +261,28 @@ function setupExplore() {
     else { cs.a -= dx * .3; cs.p = Math.max(8, Math.min(84, cs.p + dy * .25)); }
     from = { ...cs }; to = { ...cs }; });
   canvas.addEventListener('pointerup', e => { if (page !== 'explore') return; if (drag && moved < 5) pick(e.clientX, e.clientY); drag = null; });
-  canvas.addEventListener('wheel', e => { if (page !== 'explore') return; e.preventDefault(); camInstant(); cs.d = Math.max(60, Math.min(9000, cs.d * Math.pow(1.0015, e.deltaY))); from = { ...cs }; to = { ...cs }; }, { passive: false });
+  canvas.addEventListener('wheel', e => { if (page !== 'explore') return; e.preventDefault(); camInstant(); cs.d = Math.max(38, Math.min(9000, cs.d * Math.pow(1.0015, e.deltaY))); from = { ...cs }; to = { ...cs }; }, { passive: false });
   canvas.addEventListener('touchstart', e => { if (page !== 'explore' || e.touches.length !== 2) return; const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), cd: cs.d }; }, { passive: true });
-  canvas.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; const [a, b] = e.touches; cs.d = Math.max(60, Math.min(9000, pinch.cd * pinch.d / Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))); from = { ...cs }; to = { ...cs }; }, { passive: true });
+  canvas.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; const [a, b] = e.touches; cs.d = Math.max(38, Math.min(9000, pinch.cd * pinch.d / Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))); from = { ...cs }; to = { ...cs }; }, { passive: true });
   canvas.addEventListener('touchend', () => { pinch = null; });
   addEventListener('keydown', e => { if (page !== 'explore' || /input|select|textarea/i.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); camInstant(); keys.add(k); } });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
   $$('#exgo button').forEach(b => b.onclick = () => flyTo(b.dataset.g));
   $$('#exlayers button').forEach(b => b.onclick = () => { exLayer = b.dataset.l; $$('#exlayers button').forEach(x => x.classList.toggle('on', x === b)); recolor(R, exHour, exLayer); launch('heat'); });
-  $('#ex-hr').oninput = () => { exHour = +$('#ex-hr').value; $('#ex-hro').textContent = hh(exHour); recolor(R, exHour, exLayer); if (selB >= 0) info(selB); };
+  $('#ex-hr').oninput = () => { exHour = +$('#ex-hr').value; $('#ex-hro').textContent = hh(exHour); recolor(R, exHour, exLayer); if (typeof selB === 'number' && selB >= 0) info(selB); };
 }
 function pick(x, y) {
   if (!R3) return; selB = R3.pick(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); R3.select(selB);
   if (selB < 0) { $('#exinfo').hidden = true; return; } info(selB);
 }
 function polyArea(b) { let A = 0; const n = (b.length - 3) / 2; for (let i = 0; i < n; i++) { const x1 = b[3 + i * 2], y1 = b[4 + i * 2], x2 = b[3 + ((i + 1) % n) * 2], y2 = b[4 + ((i + 1) % n) * 2]; A += x1 * y2 - x2 * y1; } return Math.abs(A) / 2; }
+const PLACE = {
+  arch: ['The Open Mind', 'قوس جامعة بغداد', 'The arch over the Jadriyah entrance, designed by Walter Gropius and The Architects Collaborative with the campus.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, as on the Campus page']]],
+  canopy: ['Jadriyah entrance', 'بوابة الجادرية', 'The entrance building just behind the arch, where cars and people are let in.', [['Place', 'University of Baghdad'], ['Position', 'from OpenStreetMap'], ['Model', 'our own, simplified']]],
+};
 function info(gi) {
+  if (PLACE[gi]) { const [en, ar, t, rows] = PLACE[gi]; $('#exinfo').innerHTML = `<button class="x" aria-label="Close">×</button><h4>${en}</h4><div class="ar">${ar}</div><p>${t}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${gi === 'arch' ? '<a class="more" href="#campus">See it up close →</a>' : ''}`; $('#exinfo').hidden = false; $('#exinfo .x').onclick = () => { $('#exinfo').hidden = true; selB = -1; }; return; }
   const b = SCENE.b[gi], zi = SCENE.bz[gi], cat = b[2], area = polyArea(b), h = b[0] - b[1], floors = Math.max(1, Math.round(h / 3.2)), nm = SCENE.bn && SCENE.bn[gi];
   const DN = ['Al-Karrada', 'Al-Jadriyah', 'University of Baghdad campus', 'University of Baghdad', 'Surrounding city', 'University of Baghdad campus'];
   const HS = { sourced: 'from a source', floors: 'from floor count', guess: 'estimated' };
@@ -587,9 +594,9 @@ function watchSections() { addEventListener('hashchange', route); route(); }
     const [D] = await Promise.all([load('scene.json', [10, 50], 'City model'), R3.textures('assets/city/', () => more(4))]); SCENE = D; bar = 74; more(0);
     lstat.textContent = 'Building the city…';
     R3.sky(); R3.ground(); R3.setZones(D.zq); R3.roads(D.r); await breathe(); R3.bridges(); R3.tower(); R3.lamps(); await R3.cars(MOBILE ? 1200 : 4200, MOBILE ? '' : 'assets/city/cars.json'); more(4);
-    const cells = new Map(); D.b.forEach((b, i) => { let x = 0, y = 0; const n = (b.length - 3) / 2; for (let k = 3; k < b.length; k += 2) { x += b[k] / n; y += b[k + 1] / n; } const c = Math.floor(x / 600) + ',' + Math.floor(y / 600); (cells.get(c) || cells.set(c, []).get(c)).push([b, i, D.bz[i]]); });
+    const cells = new Map(); D.b.forEach((b, i) => { if (REPLACED(i)) return; let x = 0, y = 0; const n = (b.length - 3) / 2; for (let k = 3; k < b.length; k += 2) { x += b[k] / n; y += b[k + 1] / n; } const c = Math.floor(x / 600) + ',' + Math.floor(y / 600); (cells.get(c) || cells.set(c, []).get(c)).push([b, i, D.bz[i]]); });
     let n = 0; for (const l of cells.values()) { R3.chunk(l); if (++n % 24 === 0) { more(1.6); await breathe(); } }
-    R3.trees(D.t); await R3.plants('assets/city/plants.bin'); R3.streetTrees(D.r.filter(r => r.length > 4).map(r => { const p = []; for (let i = 1; i < r.length - 1; i += 2) p.push([r[i], r[i + 1]]); return [r[0], p]; }).filter(([, p]) => D.zq.some(z => p[0][0] > z[0] && p[0][0] < z[2] && p[0][1] > z[1] && p[0][1] < z[3])));
+    R3.clear = clearing; await entrance(R3, 'assets/city/'); R3.trees(D.t); await R3.plants('assets/city/plants.bin'); R3.streetTrees(D.r.filter(r => r.length > 4).map(r => { const p = []; for (let i = 1; i < r.length - 1; i += 2) p.push([r[i], r[i + 1]]); return [r[0], p]; }).filter(([, p]) => D.zq.some(z => p[0][0] > z[0] && p[0][0] < z[2] && p[0][1] > z[1] && p[0][1] < z[3])));
     recolor(); setupExplore(); setQuality(0); watchSections(); lbar.style.width = '100%'; requestAnimationFrame(frame); setTimeout(() => { ready = true; $('#loader').classList.add('done'); }, 60);
   } catch (e) { lstat.textContent = 'Could not load: ' + e.message; console.error(e); }
 })();

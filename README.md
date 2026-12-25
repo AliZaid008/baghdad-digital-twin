@@ -20,7 +20,7 @@ OpenStreetMap and Microsoft/Overture building footprints, ESA WorldCover, Meta c
 
 ## The 3D city
 
-`city.js` draws the city with three.js. The light, dust and colours come from our short film "The day we ran twice", which was rendered in Blender from the same map, so the site and the film look like one place. Ground, walls, trees and cars are baked once with the scripts in `tools/` and saved in `assets/city/`. The gate and the tower live in `uob/` and load only when the Campus page opens.
+`city.js` draws the city with three.js. The light, dust and colours come from our short film "The day we ran twice", which was rendered in Blender from the same map, so the site and the film look like one place. Ground, walls, trees and cars are baked once with the scripts in `tools/` and saved in `assets/city/`. The university entrance in Explore is in `entrance.js`, a lighter copy of the campus gate placed on its mapped spot (`tools/bake_gate.py`). The gate and the tower live in `uob/` and load only when the Campus page opens.
 
 The picture steps down a level by itself if the computer is slow. Add `?check` to the address to open `window.twin`, which jumps to any view or hour for testing.
 
