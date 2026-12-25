@@ -135,7 +135,7 @@ const PINS = [
 ];
 let camKey = 'both';
 const cs = { tx: -300, ty: 200, d: 9000, p: 60, a: -20, h: 0 }; let from = { ...cs }, to = { ...cs }, t0 = 0, dur = 1, drift = 0;
-function flyTo(key) { const c = CAMS[key]; if (!c) return; camKey = key; cs.a += drift; drift = 0; from = { ...cs }; let a = c.a; while (a - cs.a > 180) a -= 360; while (a - cs.a < -180) a += 360;
+function flyTo(key) { const c = CAMS[key]; if (!c) return; camKey = key; cs.a += drift; drift = 0; from = { ...cs }; const a = c.a + 360 * Math.round((cs.a - c.a) / 360); // the short way round
   to = { tx: c.t[0], ty: c.t[1], d: c.d, p: c.p, a, h: c.h || 0 }; t0 = performance.now(); dur = RM ? 1 : 2600; }
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 let page = 'home', HOME_R = null, lastHomeH = -1, filmOn = false;
@@ -171,7 +171,7 @@ function frame(now) {
   const cam = R3.cam, raw = (now - (frame.last || now)) / 1000, dt = Math.min(.05, raw); frame.last = now;
   const inner = { compare: .55, benchmarks: .55, ai: .55, data: .55, home: .98, campus: .98 }[page]; if (inner && scrollY > innerHeight * inner) return; // hidden behind the page
   if (filmOn && page === 'home') { if (clipDone()) endClip(); else if (warm++ > 1) return; }
-  const k = Math.min(1, (now - t0) / dur), e = ease(k); if (HOME_R && page === 'home') homeTick(dt);
+  const k = Math.max(0, Math.min(1, (now - t0) / dur)), e = ease(k); if (HOME_R && page === 'home') homeTick(dt);
   if (page === 'home') homeCamera(dt); else {
     for (const key in to) cs[key] = from[key] + (to[key] - from[key]) * e;
     const arc = 1 + .22 * Math.sin(Math.PI * e) * (k < 1 ? 1 : 0); if (!RM && page !== 'explore') drift += dt * .8;
@@ -216,7 +216,7 @@ let heatWas = 0;
 function homeCamera(dt) {
   const f = FLIGHTS[flight], w = homeHeat(); if (w && !heatWas) launch('heat'); heatWas = w;
   const v = f.s(Math.min(flyT, f.end)), cam = R3.cam; cam.position.set(v[0], v[2], -v[1]); cam.up.set(0, 1, 0); cam.lookAt(v[3], v[5], -v[4]); const asp = innerWidth / innerHeight; cam.fov = asp < 1 ? 58 : 2 * Math.atan(18 / v[6] / Math.max(1.9, asp)) * 180 / Math.PI;
-  document.body.classList.toggle('dip', (flyT < .9 && !cutIn) || flyT > f.end - 1.1);
+  document.body.classList.toggle('dip', !RM && ((flyT < .9 && !cutIn) || flyT > f.end - 1.1));
 }
 // the opening: the film's own shot of the river plays while the city is being built, then the live camera carries on from its last frame
 const clip = $('#open'); let cutIn = false, warm = 0;
@@ -563,7 +563,7 @@ function route() {
 }
 function counters() { $$('[data-count]').forEach(el => { const n = +el.dataset.count, t0 = performance.now();
   const f = now => { const k = Math.min(1, (now - t0) / 1600), v = Math.round(n * (1 - Math.pow(1 - k, 3))); el.textContent = v.toLocaleString('en-US'); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }); }
-addEventListener('scroll', () => document.body.classList.toggle('down', scrollY > innerHeight - 90), { passive: true });
+addEventListener('scroll', () => document.body.classList.toggle('down', scrollY > innerHeight * (page === 'home' || page === 'campus' ? 1 : .52) - 90), { passive: true });
 function watchSections() { addEventListener('hashchange', route); route(); }
 
 // ---------------------------------------------------------------- boot

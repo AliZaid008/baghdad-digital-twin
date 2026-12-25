@@ -107,7 +107,7 @@ export class City {
       `in vec3 vd; void main(){ vec3 d=normalize(vd); float z=d.y; vec3 c=skyBase(z);
         if(z>.004){ vec2 q=d.xz/(z+.14); vec3 a=texture(uNoise,q*.055+vec2(uTime*.00035,0.)).rgb, b=texture(uNoise,q*vec2(.11,.30)+vec2(.3,uTime*.0005)).rgb; float f=smoothstep(.50,.80,a.b*.62+b.r*.42)*smoothstep(.01,.16,z); vec3 cl=mix(mix(vec3(.31,.17,.13),vec3(.165,.09,.105),uNight),vec3(.86,.80,.70),uNoon)*uSkyK; c=mix(c,cl,f*mix(.65,.30,uNoon)*(1.-.75*uNight)); }
         float s=max(dot(d,uSunDir),0.); c+=uSunCol*(pow(s,900.)*2.+pow(s,60.)*.10+pow(s,7.)*.035)*step(-.02,uSunDir.y);
-        float haze=mix(.20,.35,uNoon)*exp(-z*3.); O=vec4(finish(mix(c,dustCol(),haze*(1.-uNight*.5))),1.); }`, { uniforms: { uInv: { value: this.inv = new T.Matrix4() } }, depthWrite: false, depthTest: true });
+        float haze=mix(.20,.35,uNoon)*exp(-z*3.)*(1.-uNight*.5); haze+=(1.-haze)*.9*exp(-max(z,0.)*34.); O=vec4(finish(mix(c,dustCol(),haze)),1.); }`, { uniforms: { uInv: { value: this.inv = new T.Matrix4() } }, depthWrite: false, depthTest: true });
     m.depthFunc = T.LessEqualDepth; const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; this.S.add(o);
   }
   groundMat(road) {
@@ -121,7 +121,7 @@ export class City {
         ${road ? `
         float w=vr.y, k=abs(vr.x); a=mix(vec3(.125,.108,.092),mix(vec3(.088,.080,.072),vec3(.072,.066,.062),step(1.5,vc)),step(.5,vc)); a*=.70+.6*n1.g; a=mix(a,vec3(.27,.235,.19),smoothstep(.80,.97,k)*.75);
         float hw=mix(2.75,mix(4.25,7.5,step(1.5,vc)),step(.5,vc)); float x=k*hw; float ln=0., px=fwidth(vr.x)*hw; if(vc>1.5){ ln+=(1.-smoothstep(.10,.10+px,abs(x-.35)))+(1.-smoothstep(.09,.09+px,abs(x-3.7)))*step(.5,fract(w/9.))+(1.-smoothstep(.09,.09+px,abs(x-6.9))); } else if(vc>.5) ln+=(1.-smoothstep(.09,.09+px,x))*step(.45,fract(w/8.)); a=mix(a,vec3(.50,.47,.40),clamp(ln,0.,1.)*.42*smoothstep(520.,120.,d));
-        float fade=1.-smoothstep(1500.,2600.,d); if(fade<=.01) discard; wat=0.;` : `a=mix(far,lin(texture(uGround,u).rgb),in_); a*=mix(1.,.62+.76*n1.r,.75); a*=mix(1.,.70+.6*n2.g,smoothstep(900.,60.,d)*.8); float fade=1.;`}
+        float fade=1.-smoothstep(1500.,2600.,d); if(fade<=.01||wat>.6) discard; wat=0.;` : `a=mix(far,lin(texture(uGround,u).rgb),in_); a*=mix(1.,.62+.76*n1.r,.75); a*=mix(1.,.70+.6*n2.g,smoothstep(900.,60.,d)*.8); float fade=1.;`}
         float sh=shadow(vw,vec3(0.,1.,0.)); vec3 c=a*lightOn(vec3(0.,1.,0.),ao,sh)+a*lamp(lp,0.);
         float edge, fr=front(vw,edge); vec4 hz=texture(uHeat,vec2((vw.x-uHeatBox.x)/(uHeatBox.y-uHeatBox.x),(-vw.z-uHeatBox.z)/(uHeatBox.w-uHeatBox.z))); float hk=hz.a*uMix*fr*.55; c=glowOver(c,a,hz.rgb,hk); c+=vec3(1.,.55,.22)*edge*edge*uMix*hz.a*.55;
         if(wat>.01){ vec3 v=normalize(cameraPosition-vw); float dd=smoothstep(2600.,200.,d); vec2 f=vec2(uTime*.012,-uTime*.006); vec2 r=(texture(uNoise,vw.xz*vec2(.035,.050)+f).gb-.5)*.34*smoothstep(1100.,100.,d)+(texture(uNoise,vw.zx*.0045-f*.3).gr-.5)*.35+(texture(uNoise,vw.xz*.16-f*2.).gb-.5)*.6*dd*dd*dd; vec3 n=normalize(vec3(r.x*.11,1.,r.y*.11));

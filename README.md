@@ -11,12 +11,18 @@ Live site: https://alizaid008.github.io/baghdad-digital-twin/
 - **Compare** – saved scenarios side by side, by district and by hour
 - **Benchmarks** – the model checked against satellite, air-quality and electricity data
 - **AI forecast** – a small neural network that forecasts tomorrow's hourly temperature
-- **Campus** – the University of Baghdad and the Presidency Tower
+- **Campus** – the gate and the Presidency Tower up close, and the whole University of Baghdad campus
 - **Data** – every source and every model assumption
 
 ## Data
 
 OpenStreetMap and Microsoft/Overture building footprints, ESA WorldCover, Meta canopy height, Landsat surface temperature, Sentinel-2 NDVI, WorldPop, Open-Meteo ERA5 weather for 2025 and CAMS air quality. Traffic, electricity and NO₂ per zone are simulated and calibrated; the Data page explains how.
+
+## The 3D city
+
+`city.js` draws the city with three.js. The light, dust and colours come from our short film "The day we ran twice", which was rendered in Blender from the same map, so the site and the film look like one place. Ground, walls, trees and cars are baked once with the scripts in `tools/` and saved in `assets/city/`. The gate and the tower live in `uob/` and load only when the Campus page opens.
+
+The picture steps down a level by itself if the computer is slow. Add `?check` to the address to open `window.twin`, which jumps to any view or hour for testing.
 
 ## Running it locally
 

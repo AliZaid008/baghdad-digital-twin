@@ -185,7 +185,7 @@
     <div class="bar b">
       <div class="places" id="uob-places"><button data-p="gate"><i>01</i>Gate</button><button data-p="tower"><i>02</i>Tower</button><button data-p="all"><i>03</i>Campus</button></div>
       <div class="shots"><div id="uob-views"></div><button id="uob-fly">Play the flight</button></div>
-      <div class="light"><label><span>Sunset</span><input id="uob-time" type="range" min="0" max="1" step="0.001" value="0.62" aria-label="Light, from sunset to night"><span>Night</span></label><button id="uob-q" aria-pressed="false">More detail</button><span id="uob-stat"></span></div>
+      <div class="lux"><label><span>Sunset</span><input id="uob-time" type="range" min="0" max="1" step="0.001" value="0.62" aria-label="Light, from sunset to night"><span>Night</span></label><button id="uob-q" aria-pressed="false">More detail</button><span id="uob-stat"></span></div>
     </div>
   </div>
   <div class="chap">
@@ -215,6 +215,8 @@
       <thead><tr><th>Layer</th><th>Status</th><th>Source</th></tr></thead>
       <tbody>
         <tr><td>Buildings, streets, water, trees</td><td><span class="tag r">Real</span></td><td>OpenStreetMap, GlobalBuildingAtlas 2025, Microsoft ML Buildings (via Overture Maps), Meta/WRI 1 m canopy height</td></tr>
+        <tr><td>Look of the city: wall patterns, window lights, tree shapes, cars, the shape of the bridges</td><td><span class="tag s">Drawn</span></td><td>Made in Blender for this site and placed on the mapped footprints, streets and trees. Extra trees fill the areas mapped as green</td></tr>
+        <tr><td>The gate and the tower on the Campus page</td><td><span class="tag s">Modelled</span></td><td>Our own 3D models, made for the film and this site</td></tr>
         <tr><td>Land cover under the city</td><td><span class="tag r">Real</span></td><td>ESA WorldCover 10 m</td></tr>
         <tr><td>Surface temperature per zone</td><td><span class="tag r">Real</span></td><td>Landsat 8/9, July 2025</td></tr>
         <tr><td>Vegetation (NDVI)</td><td><span class="tag r">Real</span></td><td>Sentinel-2</td></tr>
@@ -235,6 +237,7 @@
       <li><b>NO₂:</b> background + traffic emissions, rising 1.5% for each °C above 35 °C.</li>
       <li><b>Results:</b> peak and average values, hours above 45 °C per resident, residents above the WHO NO₂ guideline.</li>
     </ol>
+    <p class="foot">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Fonts: Cormorant Garamond, IBM Plex and Amiri, SIL Open Font License. 3D drawing: three.js, MIT.</p>
     <p class="foot">College of Artificial Intelligence · University of Baghdad · Big Data. The model in this site is a line-by-line port of the team's Python model (simulate.py) without the random noise; on four test scenarios it matches the Python results to within 0.1%.</p>
   </div></div>
 </section>

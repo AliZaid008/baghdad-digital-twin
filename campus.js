@@ -9,7 +9,8 @@ const VIEWS = { campusv: 'From the river', campus: 'Presidency Tower', faculties
 export function campus({ pause, flyTo, shadows }) {
   const stage = $('#stage'), cut = $('#uob-cut'), bar = $('#uob-bar'), time = $('#uob-time'), views = $('#uob-views'), fly = $('#uob-fly'), q = $('#uob-q'), stat = $('#uob-stat');
   let live = null, at = '', here = false, turn = 0;
-  const drop = () => { if (!live) return; live.stop(); live = null; const c = $('#uob'), d = c.cloneNode(); c.replaceWith(d); d.classList.remove('on'); };
+  // a fresh canvas every time, so a place that was left while loading can't touch the next one
+  const drop = () => { if (live) live.stop(); live = null; const c = $('#uob'), d = c.cloneNode(); c.replaceWith(d); d.classList.remove('on'); };
   const sign = p => { const P = PLACES[p]; $('#uob-t').textContent = P.en; $('#uob-ar').textContent = P.ar; $('#uob-s').textContent = P.sub; $('#uob-places').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p)); time.value = P.light; };
   const mark = k => views.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k));
   async function go(p) {
@@ -24,7 +25,7 @@ export function campus({ pause, flyTo, shadows }) {
       try {
         const ui = { c: $('#uob'), stage, views, fly, time, q, stat, cut, idle: () => scrollY > innerHeight * .98, tick: k => mine === turn && bar.style.setProperty('--p', k) };
         const s = await (await import(`./uob/${p}.js`)).default(`assets/uob/${p}/`, ui);
-        if (mine !== turn || !here) { s.stop(); if (mine === turn) { at = ''; $('#uob').replaceWith($('#uob').cloneNode()); } return; }
+        if (mine !== turn || !here) { s.stop(); return; }
         live = s; ui.c.classList.add('on'); s.start();
       } catch (e) { if (mine !== turn) return; console.error(e); at = ''; return go('all'); }
     }
