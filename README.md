@@ -4,6 +4,8 @@ A 3D digital twin of Al-Karrada, Al-Jadriyah and the University of Baghdad campu
 
 Live site: https://alizaid008.github.io/baghdad-digital-twin/
 
+![The home page: the Tigris on the hottest day of 2025](screenshots/home.jpg)
+
 ## Pages
 
 - **Scenario lab** – pick a real 2025 day or build your own scenario and read 11 results
